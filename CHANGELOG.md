@@ -34,6 +34,13 @@ Versions use [Semantic Versioning](https://semver.org/).
   - `docs/SCALABILITY.md` — scaling stages, bottlenecks, queue migration path.
   - `docs/CONTRIBUTING.md` — branching, commit format, review checklist.
 
+### Fixed
+
+- Vitest timeouts raised to 30s (`testTimeout` and `hookTimeout`) in
+  `vitest.config.ts`. Integration tests reach a remote Postgres and hash
+  passwords, which regularly exceeded the 5s default and produced spurious
+  timeouts on the sign-up test.
+
 ### Changed
 
 - `AGENTS.md` extended with SiteWatch-specific agent rules while preserving the
