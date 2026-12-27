@@ -75,6 +75,11 @@ tests.
 | 29  | response body over `MAX_RESPONSE_BYTES`       | truncated, no error              |
 | 30  | request exceeding timeout                     | aborted, classified `timeout`    |
 
+Cases 1–30 are exercised in `tests/unit/security/safe-fetch.test.ts` (policy,
+resolution and redirect cases, with an injected resolver/request) and
+`tests/unit/security/safe-fetch.network.test.ts` (a real local HTTP server:
+status+body, Host header, timeout abort, body cap, redirect returned unfollowed).
+
 ### 3.2 IP guard
 
 - Each range in `SECURITY.md` §4.2 tested individually.
@@ -149,6 +154,18 @@ absent — never silently pass.
 | `tests/integration/auth-flow.test.ts`      | 5     | sign-up stores a hashed password; unverified email refused; session issued; bad credentials  |
 | `tests/integration/rls-isolation.test.ts`  | 14    | role privileges; cross-tenant select/update/delete on every user-owned table                 |
 | `tests/integration/website-management.test.ts` | 13 | create, duplicate URL, private address, plan limit, interval guard, cross-user isolation, update, toggle, delete, audit trail |
+| `tests/integration/monitoring-persistence.test.ts` | 8 | status/counter transitions against thresholds, `claimDueWebsites` due-window and paused-skip |
+
+Unit suites added in Phase 5 (all in `tests/unit`):
+
+| Suite | Tests | Covers |
+| --- | --- | --- |
+| `security/safe-fetch.test.ts` | 27 | SSRF policy, DNS resolution, redirects, body cap, timeout, error classification |
+| `security/safe-fetch.network.test.ts` | 6 | real local HTTP server: status, Host header, user agent, timeout, body cap, redirect |
+| `monitoring/classifier.test.ts` | 13 | outcome/status mapping and failure counting |
+| `monitoring/scheduler.test.ts` | 5 | interval ticks, no overlap, graceful stop |
+| `monitoring/job-runner.test.ts` | 4 | bounded concurrency, per-host serialisation |
+| `monitoring/pipeline.test.ts` | 5 | HTTP+SSL composition, paused skip, persistence payload |
 
 Each website-management test creates its own throwaway user, so the free
 plan's five-website limit never leaks between tests.

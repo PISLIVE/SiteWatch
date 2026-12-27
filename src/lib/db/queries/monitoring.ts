@@ -10,7 +10,7 @@
 
 import "server-only";
 
-import { and, desc, eq, inArray, lte, or, sql } from "drizzle-orm";
+import { and, desc, eq, lte, or, sql } from "drizzle-orm";
 
 import { adminDb } from "@/lib/db";
 import {

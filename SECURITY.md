@@ -222,16 +222,18 @@ A box is ticked only when an **executed** test covers the control.
 - [x] `http://0x7f000001`, `http://2130706433`, `http://0177.0.0.1` rejected
 - [x] `http://[fc00::1]`, `http://[fe80::1]` rejected
 - [x] `ftp://`, `file://`, `gopher://`, `data:` rejected
-- [ ] Public host redirecting to `http://127.0.0.1` rejected
-      (needs the safe fetcher, Phase 6)
-- [ ] Redirect chain exceeding the limit rejected
-      (needs the safe fetcher, Phase 6)
-- [ ] Hostname resolving to a private address rejected
-      (needs the safe fetcher, Phase 6)
+- [x] Public host redirecting to `http://127.0.0.1` rejected
+      (`tests/unit/security/safe-fetch.test.ts`)
+- [x] Redirect chain exceeding the limit rejected
+      (`tests/unit/security/safe-fetch.test.ts`)
+- [x] Hostname resolving to a private address rejected
+      (`tests/unit/security/safe-fetch.test.ts`; every resolved address is
+      checked, so a public+private split is rejected too)
 - [x] Non-allow-listed port rejected (`url-policy.test.ts`)
 - [x] URL with embedded credentials rejected (`url-policy.test.ts`)
-- [ ] Oversized response truncated, not fully read
-      (needs the safe fetcher, Phase 6)
+- [x] Oversized response truncated, not fully read
+      (`safe-fetch.network.test.ts`; the cap is enforced while streaming and
+      the socket is destroyed on overflow)
 - [x] Zod rejects malformed UUIDs and invalid payloads
       (`tests/unit/validation/website.test.ts`); oversized **request bodies**
       are rejected by `src/lib/api/handlers.ts` but are not yet covered by a
@@ -256,6 +258,18 @@ A box is ticked only when an **executed** test covers the control.
 | Ownership scoping by RLS on every user-owned table | `drizzle/0001_rls_policies.sql` | `tests/integration/rls-isolation.test.ts` |
 | Audit trail for create, update, toggle, delete | `src/lib/db/queries/websites.ts` | integration |
 | No internal details in API error responses | `src/lib/api/responses.ts` | `tests/unit/api/responses.test.ts` |
+
+## 10.2 Controls implemented in Phase 5
+
+| Control | Where | Test |
+| --- | --- | --- |
+| Single outbound door with resolve-then-pin | `src/lib/security/safe-fetch.ts` | `tests/unit/security/safe-fetch*.test.ts` |
+| Every resolved address checked (no mixed public/private) | `src/lib/security/safe-fetch.ts` | `tests/unit/security/safe-fetch.test.ts` |
+| Each redirect hop re-validated through the same policy | `src/lib/security/safe-fetch.ts` | `tests/unit/security/safe-fetch.test.ts` |
+| Streaming body cap with socket destroy | `src/lib/security/safe-fetch.ts` | `tests/unit/security/safe-fetch.network.test.ts` |
+| TLS inspection also pins + IP-checks (no raw connect) | `src/lib/monitoring/ssl-checker.ts` | integration, worker smoke |
+| Threshold-gated status transitions | `src/lib/db/queries/monitoring.ts` | `tests/integration/monitoring-persistence.test.ts` |
+| Worker uses admin client only inside `src/workers` + `db/queries/monitoring.ts` | `src/lib/db/queries/monitoring.ts` | integration |
 
 ## 11. Incident reporting
 

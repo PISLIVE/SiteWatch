@@ -241,6 +241,60 @@ account menu.
 `bun run typecheck`, `bun run lint`, `bun run test` (107 passed) and
 `bun run test:integration` (32 passed) were executed and passed.
 
+### Phase 5 — Monitoring engine
+
+#### Added
+
+- `src/lib/security/safe-fetch.ts` — the single outbound HTTP door. Resolves
+  a host once, rejects if **any** resolved address is private/loopback/
+  link-local/metadata, pins the socket to the approved address, re-validates
+  every redirect hop, classifies network errors, and enforces a streaming
+  response-size cap. Injectable resolver/request seams for tests.
+- `src/lib/monitoring/` — `types.ts`, `classifier.ts` (outcome/status mapping
+  and failure counting), `http-checker.ts`, `ssl-checker.ts` (pinned TLS
+  inspection), `scheduler.ts` (`Scheduler` + `IntervalScheduler`),
+  `job-runner.ts` (bounded concurrency + per-host serialisation) and
+  `pipeline.ts` (composes HTTP+SSL into a persisted outcome).
+- `src/lib/db/queries/monitoring.ts` — worker-only data access on the admin
+  client: `claimDueWebsites`, `persistCheck` (threshold-gated status/counter
+  transitions), `markPaused`, `recentChecks`, `findExpiredChecks`.
+- `src/workers/index.ts` — worker entrypoint: a scheduler loop that claims due
+  websites, runs them through the job runner, logs structured JSON and shuts
+  down gracefully on `SIGTERM`/`SIGINT`.
+- `scripts/server-only-shim.ts` (Bun preload that neutralises `server-only`
+  for the worker) and `scripts/worker-smoke.ts` (one-off live smoke check).
+- `package.json` scripts: `worker` and `worker:smoke`.
+- Unit suites: `safe-fetch.test.ts` (27), `safe-fetch.network.test.ts` (6),
+  `classifier.test.ts` (13), `scheduler.test.ts` (5), `job-runner.test.ts`
+  (4), `pipeline.test.ts` (5). Integration suite:
+  `monitoring-persistence.test.ts` (8).
+
+#### Fixed
+
+- Pinned socket `lookup` now honours Node's `{ all: true }` call shape by
+  returning an address array, fixing `TypeError: Invalid IP address`.
+- Oversized responses now reject immediately instead of hanging.
+- Overlapping scheduler ticks and an event-loop-starving test sleep resolved
+  via an interruptible `wait()`.
+- `claimDueWebsites` aggregate timestamp normalised from string to `Date`;
+  subquery column aliased correctly.
+
+#### Changed
+
+- `tsconfig.json` excludes `scripts/` (Bun-only tooling) from the app
+  typecheck.
+- `docs/MONITORING_ENGINE.md`, `docs/ARCHITECTURE.md`, `docs/TESTING.md`,
+  `SECURITY.md` and `README.md` updated to match the implementation. The
+  security checklist now marks the redirect, private-resolution and
+  oversized-response controls as covered by executed tests.
+
+#### Verification
+
+`bun run typecheck` (clean), `bun run lint` (clean), `bun run test` (167
+passed, 14 files), `bun run test:integration` (40 passed, 4 files) and a live
+`bun run worker:smoke` (HTTP 200, valid SSL, one `monitoring_checks` row
+written, `consecutive_successes` incremented) were executed and passed.
+
 ## [0.1.0] — Unreleased
 
 Initial project scaffold (Next.js 16, TypeScript strict, Tailwind v4,

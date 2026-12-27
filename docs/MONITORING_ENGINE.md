@@ -4,7 +4,11 @@ The monitoring engine is the core of SiteWatch. It runs as an **independent
 Node/TypeScript process** (`src/workers/index.ts`), never inside a web request
 and never inside a serverless function that is only invoked by a page load.
 
-**Implementation status:** design only. Not yet implemented.
+**Implementation status:** Phase 5 implements the check pipeline end to end —
+the scheduler, the worker loop, the SSRF-safe fetcher, the HTTP and TLS
+checkers, the classifier, and persistence of `monitoring_checks` plus website
+status/counters. Incidents (Phase 7) and email notifications (Phase 8) are
+**not** implemented yet; the worker records checks only.
 
 ---
 

@@ -108,10 +108,14 @@ every RLS policy is written against that setting. See
 ```bash
 # web app — http://localhost:4000
 bun run dev --port 4000
+
+# monitoring worker (separate always-on process)
+bun run worker          # one long-running scheduler loop
+bun run worker:smoke    # one throwaway cycle against a real host, then cleanup
 ```
 
-The monitoring worker is not implemented yet (Phase 5); it will be a separate
-always-on process. See `docs/MONITORING_ENGINE.md`.
+The worker is a standalone process, never a page-load trigger. It needs both
+`DATABASE_URL` and `DATABASE_ADMIN_URL`. See `docs/MONITORING_ENGINE.md`.
 
 ## Database setup
 
@@ -163,7 +167,7 @@ See `docs/TESTING.md` for the full strategy and matrix.
 src/app         routes: marketing (landing, features, pricing), auth, app (dashboard, websites), api
 src/components  shadcn ui/ + product components
 src/lib         db, api, monitoring, notifications, scheduler, security, validation
-src/workers     monitoring worker entrypoint (Phase 5)
+src/workers     monitoring worker entrypoint (`bun run worker`)
 drizzle/        SQL migrations (generated + hand-written RLS)
 docs/           technical documentation
 tests/          unit, integration, e2e
@@ -193,6 +197,7 @@ Proprietary — all rights reserved.
 ## Status
 
 Phase 1 (foundation and documentation), Phase 2 (database, schema, RLS and
-authentication), Phase 3 (marketing pages and app shell) and Phase 4
-(website management) are complete. Feature implementation status is tracked
-in `CHANGELOG.md` and `docs/ARCHITECTURE.md`.
+authentication), Phase 3 (marketing pages and app shell), Phase 4
+(website management) and Phase 5 (monitoring engine and worker) are complete.
+Feature implementation status is tracked in `CHANGELOG.md` and
+`docs/ARCHITECTURE.md`.

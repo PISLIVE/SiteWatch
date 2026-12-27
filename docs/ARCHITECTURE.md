@@ -98,9 +98,10 @@ src/
     websites/     add-website-form  edit-website-form  website-actions
   lib/
     db/           client.ts  admin.ts  queries/  repositories/
-    monitoring/   checker.ts  classifier.ts  ssl.ts  incidents.ts  types.ts
+                  queries/monitoring.ts (worker-only, admin client)
+    monitoring/   types.ts  classifier.ts  http-checker.ts  ssl-checker.ts
+                  scheduler.ts  job-runner.ts  pipeline.ts
     notifications/ provider.ts  resend-provider.ts  templates/  service.ts
-    scheduler/    scheduler.ts  interval-scheduler.ts
     security/     safe-fetch.ts  ip-guard.ts  url-policy.ts  rate-limit.ts
     validation/   website.ts  auth.ts  api.ts
     api/          responses.ts  handlers.ts
@@ -109,7 +110,9 @@ src/
     pricing.ts    pricing view model (presentation only, reads plans.ts)
     errors.ts     shared domain errors
   workers/
-    index.ts      worker entrypoint
+    index.ts      worker entrypoint (run as `bun run worker`)
+  scripts/
+    server-only-shim.ts  Bun preload that neutralises `server-only` for the worker
 drizzle/*.sql   versioned SQL migrations (generated + hand-written RLS)
 tests/
   unit/  integration/  e2e/
@@ -248,11 +251,11 @@ are met **and** the verification commands have been executed successfully.
 
 ### Phase 5 — Monitoring engine
 
-- ⬜ Scheduler abstraction + interval scheduler.
-- ⬜ Worker entrypoint with bounded concurrency.
-- ⬜ `safe-fetch` + `ip-guard` with full SSRF unit test matrix.
-- ⬜ HttpChecker, SslChecker, Classifier.
-- ⬜ `monitoring_checks` persistence.
+- ✅ Scheduler abstraction + interval scheduler.
+- ✅ Worker entrypoint with bounded concurrency.
+- ✅ `safe-fetch` + `ip-guard` with full SSRF unit test matrix.
+- ✅ HttpChecker, SslChecker, Classifier.
+- ✅ `monitoring_checks` persistence.
 
 ### Phase 6 — Uptime and SSL monitoring
 
