@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { LogOut, Settings, User as UserIcon } from "lucide-react";
+import { LogOut, User as UserIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -50,12 +50,6 @@ export function AccountMenu({
           <div className="truncate text-xs text-muted-foreground">{email}</div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <a href="/settings">
-            <Settings className="size-4" />
-            Settings
-          </a>
-        </DropdownMenuItem>
         <DropdownMenuItem
           disabled={pending}
           onSelect={() => {

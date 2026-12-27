@@ -127,7 +127,7 @@ server-side.
 ```
 src/
   app/            routes (marketing, auth, app, api)
-  components/     ui/ (shadcn), auth/, app/, dashboard/, websites/
+  components/     ui/ (shadcn), auth/, app/, dashboard/, marketing/, websites/
   lib/            db, monitoring, notifications, scheduler, security, validation
   workers/        monitoring worker entrypoint
 drizzle/          versioned SQL migrations (generated + custom RLS)

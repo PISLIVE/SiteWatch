@@ -6,7 +6,7 @@ import { AuthShell } from "@/components/auth/auth-shell";
 import { SignInForm } from "@/components/auth/sign-in-form";
 
 export const metadata: Metadata = {
-  title: "Sign in — SiteWatch",
+  title: "Sign in",
 };
 
 export default function SignInPage() {

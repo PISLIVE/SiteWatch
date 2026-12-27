@@ -122,6 +122,56 @@ migrations). The switch was made with the user's approval.
 `bun run typecheck`, `bun run lint`, `bun run test` (15 passed) and
 `bun run test:integration` (19 passed) were executed and passed.
 
+### Phase 3 — Marketing pages and app shell
+
+#### Added
+
+- **Marketing route group** — `(marketing)` with a shared header and footer
+  (`src/components/marketing/site-chrome.tsx`): landing page, `/features` and
+  `/pricing`. The landing page moved from `src/app/page.tsx` into the group so
+  the marketing chrome is defined once.
+- **Features page** — describes what is actually checked: availability,
+  response time, SSL expiry, outage and recovery alerts, incident history, and
+  the address-safety rule. Also states the confirmation behaviour that keeps
+  alerts quiet.
+- **Pricing page** — rendered from `src/lib/plans.ts` through the new
+  `src/lib/pricing.ts` view model, so the page cannot drift from the limits
+  the backend enforces. Paid tiers are marked as planned and show no price,
+  because payments are not activated yet.
+- **App shell** — `src/components/app/app-shell.tsx` replaces the plain header
+  with a collapsible shadcn sidebar (active-route state, off-canvas on mobile),
+  a sticky header, and the account menu with sign-out.
+- **States** — `(app)/loading.tsx` (skeleton), `(app)/error.tsx` (error
+  boundary with a retry action), `(app)/not-found.tsx` and `src/app/not-found.tsx`.
+- **Refresh control** — `src/components/app/refresh-button.tsx` reloads the
+  dashboard and websites list in place and shows its own in-progress state.
+- **Plan usage** — the dashboard and websites page now show the remaining
+  website slots for the current plan.
+- **Tests** — `tests/unit/pricing.test.ts` (13) covering the pricing view
+  model, including the rule that a planned tier never shows a price.
+
+#### Changed
+
+- Root metadata now uses a title template (`%s | SiteWatch`) and a real
+  description; the scaffold placeholder was removed.
+- Page titles across the auth and marketing groups were shortened to match the
+  new template.
+- The account menu no longer links to `/settings`, which does not exist yet.
+  The item was removed rather than left as a dead end.
+- `docs/ARCHITECTURE.md` and `README.md` updated to reflect the new route
+  groups, component layout and Phase 3 status.
+
+#### Verification
+
+`bun run typecheck`, `bun run lint`, `bun run test` (28 passed) and
+`bun run test:integration` (19 passed) were executed and passed. The routes
+`/`, `/features`, `/pricing`, `/sign-in`, `/sign-up`, `/dashboard` and
+`/websites` were requested against the running dev server: the marketing and
+auth routes return 200, the protected routes return 307 to `/sign-in` when
+signed out, and an unknown path returns 404. The signed-in dashboard was
+rendered with a real session and checked for the sidebar, navigation and
+account menu.
+
 ## [0.1.0] — Unreleased
 
 Initial project scaffold (Next.js 16, TypeScript strict, Tailwind v4,

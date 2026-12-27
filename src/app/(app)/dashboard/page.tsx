@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Activity, Plus } from "lucide-react";
 
+import { RefreshButton } from "@/components/app/refresh-button";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,16 +23,24 @@ export default async function DashboardPage() {
   const summary = await getDashboardSummary(user.id);
 
   const plan = getPlan("free");
+  const remaining =
+    plan.websiteLimit === null
+      ? null
+      : Math.max(0, plan.websiteLimit - summary.total);
 
   return (
     <div className="space-y-8">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
-        <p className="text-sm text-muted-foreground">
-          {summary.total === 0
-            ? "Add a website to start monitoring it."
-            : `${summary.total} of ${plan.websiteLimit ?? "unlimited"} websites monitored on the ${plan.label} plan.`}
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
+          <p className="text-sm text-muted-foreground">
+            {summary.total === 0
+              ? "Add a website to start monitoring it."
+              : `${summary.total} of ${plan.websiteLimit ?? "unlimited"} websites monitored on the ${plan.label} plan.`}
+          </p>
+        </div>
+
+        <RefreshButton />
       </div>
 
       <section
@@ -57,9 +66,17 @@ export default async function DashboardPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-sm font-medium text-muted-foreground">
-          Recent websites
-        </h2>
+        <div className="flex items-center justify-between gap-4">
+          <h2 className="text-sm font-medium text-muted-foreground">
+            Recent websites
+          </h2>
+          {remaining !== null && remaining > 0 ? (
+            <p className="text-xs text-muted-foreground">
+              {remaining} {remaining === 1 ? "slot" : "slots"} left on the{" "}
+              {plan.label} plan
+            </p>
+          ) : null}
+        </div>
 
         {summary.recentWebsites.length === 0 ? (
           <Empty className="border">

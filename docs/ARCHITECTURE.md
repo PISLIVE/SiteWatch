@@ -92,9 +92,10 @@ src/
       me/route.ts
   components/
     ui/            (shadcn — existing)
-    marketing/    hero, features, pricing-table, faq
-    dashboard/    stat-card, website-table, uptime-chart, status-badge
-    websites/     add-website-form, website-card, ssl-panel
+    marketing/    site-chrome (shared header and footer)
+    app/          app-shell (sidebar + header), account-menu, refresh-button
+    dashboard/    stat-card
+    websites/     (phase 4)
   lib/
     db/           client.ts  admin.ts  queries/  repositories/
     monitoring/   checker.ts  classifier.ts  ssl.ts  incidents.ts  types.ts
@@ -103,6 +104,7 @@ src/
     security/     safe-fetch.ts  ip-guard.ts  rate-limit.ts
     validation/   website.ts  auth.ts  api.ts
     plans.ts      plan limits (single source of truth)
+    pricing.ts    pricing view model (presentation only, reads plans.ts)
   workers/
     index.ts      worker entrypoint
 drizzle/*.sql   versioned SQL migrations (generated + hand-written RLS)
@@ -189,12 +191,22 @@ are met **and** the verification commands have been executed successfully.
 - ✅ Protected route group + server-side session helper (`requireUser()`).
 - ✅ Integration tests: auth flow (5) and RLS isolation (14).
 
-### Phase 3 — Landing page and dashboard shell
+### Phase 3 — Landing page and dashboard shell — ✅ Done
 
-- ⬜ Marketing: landing, features, pricing.
-- ⬜ App shell: sidebar, header, sign-out.
-- ⬜ Dashboard skeleton with real (empty) data states.
-- ⬜ Loading, empty and error states per `ui-skill`.
+- ✅ Marketing route group `(marketing)` with a shared header and footer:
+  landing page, `/features`, `/pricing`.
+- ✅ Pricing page is generated from `src/lib/plans.ts` through
+  `src/lib/pricing.ts`, so the page can never drift from the enforced limits.
+  Paid tiers are shown as planned; no price is invented for them.
+- ✅ App shell: collapsible shadcn sidebar with active-route state, sticky
+  header, account menu and sign-out.
+- ✅ Dashboard skeleton rendering real (empty) data from the database.
+- ✅ Loading skeleton (`(app)/loading.tsx`), error boundary
+  (`(app)/error.tsx`) with a retry action, and 404 pages for both the app and
+  marketing groups.
+- ✅ In-place refresh control on the dashboard and websites list, with its own
+  in-progress state.
+- ✅ Unit tests for the pricing view model (13).
 
 ### Phase 4 — Website management
 

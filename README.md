@@ -160,7 +160,7 @@ See `docs/TESTING.md` for the full strategy and matrix.
 ## Project layout
 
 ```
-src/app         routes: marketing, auth, app (dashboard), api
+src/app         routes: marketing (landing, features, pricing), auth, app (dashboard, websites), api
 src/components  shadcn ui/ + product components
 src/lib         db, monitoring, notifications, scheduler, security, validation
 src/workers     monitoring worker entrypoint (Phase 5)
@@ -192,6 +192,7 @@ Proprietary — all rights reserved.
 
 ## Status
 
-Phase 1 (foundation and documentation) and Phase 2 (database, schema, RLS and
-authentication) are complete. Feature implementation status is tracked in
-`CHANGELOG.md` and `docs/ARCHITECTURE.md`.
+Phase 1 (foundation and documentation), Phase 2 (database, schema, RLS and
+authentication) and Phase 3 (marketing pages and app shell) are complete.
+Feature implementation status is tracked in `CHANGELOG.md` and
+`docs/ARCHITECTURE.md`.
