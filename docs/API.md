@@ -3,8 +3,11 @@
 REST-style endpoints exposed as Next.js route handlers under `src/app/api`.
 All request and response bodies are JSON (`application/json`).
 
-**Implementation status:** the endpoints below are the contract the Phase 2–8
-implementation must satisfy. They are not live yet.
+**Implementation status:** the contract below is the target for the Phase 2–8
+implementation. The website endpoints in §2 (`POST /api/websites`,
+`GET /api/websites`, `GET|PATCH|DELETE /api/websites/{id}` and
+`POST /api/websites/{id}/toggle`) are live as of Phase 4. Every other
+endpoint in this document is still to be implemented.
 
 ---
 
@@ -78,6 +81,45 @@ Limits are configurable via `RATE_LIMIT_MAX` / `RATE_LIMIT_WINDOW_SECONDS`.
 
 ## 2. Websites
 
+> **Implemented in Phase 4.** The resource returned by every website endpoint
+> is the website row plus its monitoring config, nested under `config`:
+
+```json
+{
+  "data": {
+    "id": "...",
+    "userId": "...",
+    "name": "My Blog",
+    "url": "https://example.com",
+    "host": "example.com",
+    "status": "unknown",
+    "monitoringEnabled": true,
+    "consecutiveFailures": 0,
+    "consecutiveSuccesses": 0,
+    "lastCheckedAt": null,
+    "lastStatusChangeAt": null,
+    "lastResponseTimeMs": null,
+    "lastHttpStatus": null,
+    "lastErrorClass": null,
+    "createdAt": "...",
+    "updatedAt": "...",
+    "config": {
+      "id": "...",
+      "websiteId": "...",
+      "intervalSeconds": 300,
+      "timeoutMs": 10000,
+      "failureThreshold": 3,
+      "recoveryThreshold": 2,
+      "expectedStatusCodes": [200, 201, 204, 301, 302, 304, 401, 403, 404, 405, 410],
+      "followRedirects": true,
+      "sslEnabled": true,
+      "createdAt": "...",
+      "updatedAt": "..."
+    }
+  }
+}
+```
+
 ### `POST /api/websites`
 
 Create a monitored website.
@@ -129,18 +171,37 @@ Query parameters:
 - `page` — 1-based, default 1.
 - `pageSize` — default 20, max 100.
 
+Response:
+
+```json
+{
+  "data": {
+    "items": [ { "id": "...", "name": "My Blog", "...": "..." } ],
+    "total": 1,
+    "page": 1,
+    "pageSize": 20
+  }
+}
+```
+
 ### `GET /api/websites/{id}`
 
-Return one website owned by the caller, including its monitoring config and
-summary metrics (uptime % over the window, average response time, SSL expiry).
+Return one website owned by the caller, including its monitoring config.
+
+The summary metrics called for here (uptime % over the window, average
+response time, SSL expiry) arrive with the monitoring engine in Phase 6 and
+are **not** part of the response yet.
 
 ### `PATCH /api/websites/{id}`
 
 Update `name`, `url`, `monitoringEnabled`, or monitoring config fields
 (`intervalSeconds`, `timeoutMs`, `failureThreshold`, `recoveryThreshold`,
-`expectedStatusCodes`, `sslEnabled`).
+`sslEnabled`).
 
-Changing the URL re-validates it fully.
+Changing the URL re-validates it fully. At least one field must be present.
+
+`expectedStatusCodes` is not writable through this endpoint yet; it is
+configured by the monitoring engine.
 
 ### `DELETE /api/websites/{id}`
 
@@ -148,9 +209,13 @@ Remove the website and its dependent rows (config, checks, incidents,
 notifications). Requires confirmation in the UI; the endpoint itself is
 unconditional.
 
+Response: `{ "data": { "id": "...", "name": "...", "url": "..." } }`.
+
 ### `POST /api/websites/{id}/toggle`
 
 Enable or disable monitoring for a website. Returns the updated resource.
+
+Request body: `{ "monitoringEnabled": true | false }`.
 
 ### `GET /api/websites/{id}/checks`
 

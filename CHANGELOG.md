@@ -172,6 +172,75 @@ signed out, and an unknown path returns 404. The signed-in dashboard was
 rendered with a real session and checked for the sidebar, navigation and
 account menu.
 
+### Phase 4 — Website management
+
+#### Added
+
+- **URL safety layer** — `src/lib/security/ip-guard.ts` classifies IPv4 and
+  IPv6 addresses (including decimal, octal, hexadecimal and short numeric
+  forms, IPv4-mapped IPv6, zone indices and cloud metadata) and
+  `src/lib/security/url-policy.ts` applies the allow-list to every
+  user-supplied URL: http/https only, no embedded credentials, ports 80/443/
+  8080/8443 only, blocked hosts refused, and the URL normalised before it is
+  stored. The same module is used by the write path and, later, by the
+  monitoring engine.
+- **Plan enforcement** — `src/lib/plan-limits.ts` resolves the user's plan
+  from their subscription row (creating the free row lazily), checks the
+  website limit, decides which check intervals the plan allows, and formats
+  them for the UI.
+- **Data access layer** — `src/lib/db/queries/websites.ts` with
+  `listWebsitesWithConfig`, `countWebsites`, `getWebsite`, `createWebsite`,
+  `updateWebsite`, `setWebsiteMonitoringEnabled`, `deleteWebsite` and
+  `listAuditLogs`. Every function runs inside `withUser()` so RLS scopes the
+  query, and the plan limit is checked **inside** the write transaction.
+- **Validation** — `src/lib/validation/website.ts` with the create, update,
+  toggle and id schemas. `src/lib/errors.ts` holds the shared
+  `WebsiteWriteError`.
+- **REST API** — `src/app/api/websites/route.ts` (list, create),
+  `src/app/api/websites/[id]/route.ts` (read, update, delete) and
+  `src/app/api/websites/[id]/toggle/route.ts`, with the response envelope and
+  error codes from `docs/API.md`. `src/lib/api/responses.ts` and
+  `src/lib/api/handlers.ts` hold the shared helpers (401 on no session, 64
+  KiB body limit, Zod validation, generic 500).
+- **Pages** — `/websites` (real list with status, check interval, monitoring
+  toggle and confirmed delete), `/websites/new` (add form) and
+  `/websites/[id]` (detail page with the monitoring settings and an edit
+  form).
+- **Components** — `src/components/websites/add-website-form.tsx`,
+  `edit-website-form.tsx` and `website-actions.tsx`. Errors are shown inline
+  under the field that caused them; success and background failures use
+  toasts.
+- **Audit trail** — `website.created`, `website.updated`,
+  `website.monitoring_toggled` and `website.deleted` rows are written in the
+  same transaction as the change.
+- **Tests** — `tests/unit/security/ip-guard.test.ts` (29),
+  `tests/unit/security/url-policy.test.ts` (15),
+  `tests/unit/validation/website.test.ts` (19),
+  `tests/unit/plan-limits.test.ts` (10), `tests/unit/api/responses.test.ts`
+  (6) and `tests/integration/website-management.test.ts` (13) covering
+  creation, duplicate URLs, the plan limit, private addresses, cross-user
+  isolation, toggle, delete and the audit trail.
+
+#### Fixed
+
+- A duplicate URL was reported as an internal error instead of `409`. Drizzle
+  wraps the driver error, so `isUniqueViolation` now walks the `cause` chain
+  to find the Postgres `23505` code.
+- `formatIntervalSeconds` returned "1 hours" for a one-hour interval.
+
+#### Changed
+
+- The websites list no longer hardcodes the free plan: it resolves the user's
+  real plan and shows the correct remaining slots.
+- `docs/API.md`, `docs/DATABASE.md`, `docs/ARCHITECTURE.md` and `SECURITY.md`
+  updated. The security checklist now marks only the controls covered by an
+  executed test.
+
+#### Verification
+
+`bun run typecheck`, `bun run lint`, `bun run test` (107 passed) and
+`bun run test:integration` (32 passed) were executed and passed.
+
 ## [0.1.0] — Unreleased
 
 Initial project scaffold (Next.js 16, TypeScript strict, Tailwind v4,

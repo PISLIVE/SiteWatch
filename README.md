@@ -162,7 +162,7 @@ See `docs/TESTING.md` for the full strategy and matrix.
 ```
 src/app         routes: marketing (landing, features, pricing), auth, app (dashboard, websites), api
 src/components  shadcn ui/ + product components
-src/lib         db, monitoring, notifications, scheduler, security, validation
+src/lib         db, api, monitoring, notifications, scheduler, security, validation
 src/workers     monitoring worker entrypoint (Phase 5)
 drizzle/        SQL migrations (generated + hand-written RLS)
 docs/           technical documentation
@@ -193,6 +193,6 @@ Proprietary — all rights reserved.
 ## Status
 
 Phase 1 (foundation and documentation), Phase 2 (database, schema, RLS and
-authentication) and Phase 3 (marketing pages and app shell) are complete.
-Feature implementation status is tracked in `CHANGELOG.md` and
-`docs/ARCHITECTURE.md`.
+authentication), Phase 3 (marketing pages and app shell) and Phase 4
+(website management) are complete. Feature implementation status is tracked
+in `CHANGELOG.md` and `docs/ARCHITECTURE.md`.

@@ -1,7 +1,9 @@
 import Link from "next/link";
-import { Globe } from "lucide-react";
+import { Globe, Plus } from "lucide-react";
 
 import { RefreshButton } from "@/components/app/refresh-button";
+import { WebsiteActions } from "@/components/websites/website-actions";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -12,16 +14,26 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { requireUser } from "@/lib/db/session";
-import { listWebsites } from "@/lib/db/queries/dashboard";
-import { getPlan } from "@/lib/plans";
+import { listWebsitesWithConfig } from "@/lib/db/queries/websites";
+import { formatIntervalSeconds, resolveUserPlan } from "@/lib/plan-limits";
 
 export const dynamic = "force-dynamic";
 
+const STATUS_VARIANT = {
+  operational: "outline",
+  degraded: "secondary",
+  down: "destructive",
+  unknown: "secondary",
+  paused: "secondary",
+} as const;
+
 export default async function WebsitesPage() {
   const user = await requireUser();
-  const websites = await listWebsites(user.id);
+  const [websites, plan] = await Promise.all([
+    listWebsitesWithConfig(user.id),
+    resolveUserPlan(user.id),
+  ]);
 
-  const plan = getPlan("free");
   const remaining =
     plan.websiteLimit === null
       ? null
@@ -41,8 +53,11 @@ export default async function WebsitesPage() {
 
         <div className="flex items-center gap-2">
           <RefreshButton />
-          <Button disabled title="Adding websites ships in the next release">
-            Add website
+          <Button asChild>
+            <Link href="/websites/new">
+              <Plus className="size-4" />
+              Add website
+            </Link>
           </Button>
         </div>
       </div>
@@ -60,8 +75,11 @@ export default async function WebsitesPage() {
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
-            <Button asChild variant="outline">
-              <Link href="/dashboard">Back to dashboard</Link>
+            <Button asChild>
+              <Link href="/websites/new">
+                <Plus className="size-4" />
+                Add a website
+              </Link>
             </Button>
           </EmptyContent>
         </Empty>
@@ -70,26 +88,45 @@ export default async function WebsitesPage() {
           {websites.map((website) => (
             <li
               key={website.id}
-              className="flex items-center justify-between gap-4 p-4"
+              className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium">{website.name}</p>
+                <div className="flex items-center gap-2">
+                  <Link
+                    href={`/websites/${website.id}`}
+                    className="truncate text-sm font-medium hover:underline"
+                  >
+                    {website.name}
+                  </Link>
+                  <Badge variant={STATUS_VARIANT[website.status]}>
+                    {website.monitoringEnabled ? website.status : "paused"}
+                  </Badge>
+                </div>
                 <p className="truncate text-xs text-muted-foreground">
                   {website.url}
                 </p>
+                <p className="text-xs text-muted-foreground">
+                  {website.config
+                    ? `Checked every ${formatIntervalSeconds(website.config.intervalSeconds)}`
+                    : "Checked on the default schedule"}
+                </p>
               </div>
-              <span className="shrink-0 text-xs capitalize text-muted-foreground">
-                {website.status}
-              </span>
+
+              <WebsiteActions
+                id={website.id}
+                name={website.name}
+                monitoringEnabled={website.monitoringEnabled}
+              />
             </li>
           ))}
         </ul>
       )}
 
-      {remaining !== null && remaining > 0 ? (
+      {remaining !== null ? (
         <p className="text-xs text-muted-foreground">
-          {remaining} {remaining === 1 ? "slot" : "slots"} left on the{" "}
-          {plan.label} plan.
+          {remaining > 0
+            ? `${remaining} ${remaining === 1 ? "slot" : "slots"} left on the ${plan.label} plan.`
+            : `You are using all ${plan.websiteLimit} ${plan.label} plan slots.`}
         </p>
       ) : null}
     </div>

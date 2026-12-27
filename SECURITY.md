@@ -207,25 +207,55 @@ Retention is enforced by a scheduled cleanup job in the worker.
 
 Verification is done by the test suites described in `docs/TESTING.md`.
 
-- [ ] Unauthenticated request to every protected endpoint → 401
-- [ ] User B requests User A's website / incident / notification → 404
+A box is ticked only when an **executed** test covers the control.
+
+- [x] Unauthenticated request to a protected endpoint → 401
+      (`tests/unit/api/responses.test.ts`)
+- [x] User B requests User A's website → 404
+      (`tests/integration/website-management.test.ts`,
+      `tests/integration/rls-isolation.test.ts`)
 - [ ] Service-role key not present in any client bundle
-- [ ] `http://localhost`, `http://127.0.0.1`, `http://[::1]` rejected
-- [ ] `http://10.0.0.1`, `http://192.168.1.1`, `http://172.16.0.1` rejected
-- [ ] `http://169.254.169.254` (cloud metadata) rejected
-- [ ] `http://0x7f000001`, `http://2130706433`, `http://0177.0.0.1` rejected
-- [ ] `http://[fc00::1]`, `http://[fe80::1]` rejected
-- [ ] `ftp://`, `file://`, `gopher://`, `data:` rejected
+- [x] `http://localhost`, `http://127.0.0.1`, `http://[::1]` rejected
+      (`tests/unit/security/ip-guard.test.ts`, `url-policy.test.ts`)
+- [x] `http://10.0.0.1`, `http://192.168.1.1`, `http://172.16.0.1` rejected
+- [x] `http://169.254.169.254` (cloud metadata) rejected
+- [x] `http://0x7f000001`, `http://2130706433`, `http://0177.0.0.1` rejected
+- [x] `http://[fc00::1]`, `http://[fe80::1]` rejected
+- [x] `ftp://`, `file://`, `gopher://`, `data:` rejected
 - [ ] Public host redirecting to `http://127.0.0.1` rejected
+      (needs the safe fetcher, Phase 6)
 - [ ] Redirect chain exceeding the limit rejected
+      (needs the safe fetcher, Phase 6)
 - [ ] Hostname resolving to a private address rejected
-- [ ] Non-allow-listed port rejected
-- [ ] URL with embedded credentials rejected
+      (needs the safe fetcher, Phase 6)
+- [x] Non-allow-listed port rejected (`url-policy.test.ts`)
+- [x] URL with embedded credentials rejected (`url-policy.test.ts`)
 - [ ] Oversized response truncated, not fully read
-- [ ] Zod rejects malformed UUIDs, invalid URLs, oversized bodies
+      (needs the safe fetcher, Phase 6)
+- [x] Zod rejects malformed UUIDs and invalid payloads
+      (`tests/unit/validation/website.test.ts`); oversized **request bodies**
+      are rejected by `src/lib/api/handlers.ts` but are not yet covered by a
+      test
 - [ ] Rate limit triggers after the configured threshold
-- [ ] Passwords never logged, never stored in plaintext
-- [ ] Error responses contain no stack traces or SQL
+      (rate limiting is not implemented yet)
+- [x] Passwords never logged, never stored in plaintext
+      (`tests/integration/auth-flow.test.ts` checks the stored hash)
+- [x] Error responses contain no stack traces or SQL
+      (`tests/unit/api/responses.test.ts`)
+
+## 10.1 Controls implemented in Phase 4
+
+| Control | Where | Test |
+| --- | --- | --- |
+| URL allow-list (scheme, credentials, port, blocked host) | `src/lib/security/url-policy.ts` | `tests/unit/security/url-policy.test.ts` |
+| IP classification incl. decimal/octal/hex forms | `src/lib/security/ip-guard.ts` | `tests/unit/security/ip-guard.test.ts` |
+| Boundary validation of every write payload | `src/lib/validation/website.ts` | `tests/unit/validation/website.test.ts` |
+| 64 KiB request body limit | `src/lib/api/handlers.ts` | not yet covered |
+| Server-side plan limits | `src/lib/plan-limits.ts` | `tests/unit/plan-limits.test.ts`, integration |
+| Plan limit checked inside the write transaction | `src/lib/db/queries/websites.ts` | integration |
+| Ownership scoping by RLS on every user-owned table | `drizzle/0001_rls_policies.sql` | `tests/integration/rls-isolation.test.ts` |
+| Audit trail for create, update, toggle, delete | `src/lib/db/queries/websites.ts` | integration |
+| No internal details in API error responses | `src/lib/api/responses.ts` | `tests/unit/api/responses.test.ts` |
 
 ## 11. Incident reporting
 

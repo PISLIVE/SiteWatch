@@ -95,16 +95,19 @@ src/
     marketing/    site-chrome (shared header and footer)
     app/          app-shell (sidebar + header), account-menu, refresh-button
     dashboard/    stat-card
-    websites/     (phase 4)
+    websites/     add-website-form  edit-website-form  website-actions
   lib/
     db/           client.ts  admin.ts  queries/  repositories/
     monitoring/   checker.ts  classifier.ts  ssl.ts  incidents.ts  types.ts
     notifications/ provider.ts  resend-provider.ts  templates/  service.ts
     scheduler/    scheduler.ts  interval-scheduler.ts
-    security/     safe-fetch.ts  ip-guard.ts  rate-limit.ts
+    security/     safe-fetch.ts  ip-guard.ts  url-policy.ts  rate-limit.ts
     validation/   website.ts  auth.ts  api.ts
+    api/          responses.ts  handlers.ts
     plans.ts      plan limits (single source of truth)
+    plan-limits.ts  plan resolution + server-side limit enforcement
     pricing.ts    pricing view model (presentation only, reads plans.ts)
+    errors.ts     shared domain errors
   workers/
     index.ts      worker entrypoint
 drizzle/*.sql   versioned SQL migrations (generated + hand-written RLS)
@@ -155,12 +158,28 @@ Authoritative rules live in `SECURITY.md`. Implementation points:
 
 - `src/lib/security/ip-guard.ts` — IP range classification, numeric encoding
   normalisation.
+- `src/lib/security/url-policy.ts` — the URL allow-list applied to every
+  user-supplied URL before it is stored (scheme, credentials, port, blocked
+  host, normalisation).
 - `src/lib/security/safe-fetch.ts` — the single outbound HTTP door.
 - `src/lib/security/rate-limit.ts` — in-memory limiter (single instance) with a
   documented path to Redis.
 - `proxy.ts` — optimistic redirect only.
 - `src/lib/db/index.ts` — `adminDb` (privileged, `import "server-only"`), only
   imported by the worker and by migration tooling.
+
+### Write path
+
+Website writes go through the REST handlers in `src/app/api/websites`:
+
+1. `requireApiUser()` reads the session; no session → `401`.
+2. `readJsonBody()` enforces the 64 KiB limit and validates with Zod.
+3. The data access layer applies the URL policy, resolves the user's plan and
+   checks the plan limits.
+4. The row is written through `withUser()` — the user-scoped client, so RLS
+   scopes the write even if a filter were forgotten.
+5. An audit row is written in the same transaction.
+6. The handler maps the domain error onto the documented error codes.
 
 ## 9. Roadmap
 
@@ -208,12 +227,24 @@ are met **and** the verification commands have been executed successfully.
   in-progress state.
 - ✅ Unit tests for the pricing view model (13).
 
-### Phase 4 — Website management
+### Phase 4 — Website management — ✅ Done
 
-- ⬜ `websites` + `monitoring_configs` write paths with Zod validation.
-- ⬜ Plan limits enforced server-side.
-- ⬜ Website list and detail pages.
-- ⬜ Audit logging for create/delete/toggle.
+- ✅ `websites` + `monitoring_configs` write paths with Zod validation
+  (`src/lib/validation/website.ts`) behind REST route handlers.
+- ✅ SSRF-safe URL policy (`src/lib/security/url-policy.ts` +
+  `src/lib/security/ip-guard.ts`) applied to every user-supplied URL, on
+  create and on update.
+- ✅ Plan limits enforced server-side (`src/lib/plan-limits.ts`), with the
+  website count checked **inside** the write transaction so concurrent
+  requests cannot both pass the limit.
+- ✅ Website list page (`/websites`), add page (`/websites/new`) and detail
+  page (`/websites/[id]`) with monitoring toggle and confirmed delete.
+- ✅ Audit logging for create, update, toggle and delete
+  (`website.created`, `website.updated`, `website.monitoring_toggled`,
+  `website.deleted`).
+- ✅ Tests: unit 29 (validation 19, plan limits 10, plus the SSRF suites from
+  earlier phases) and integration 13 for website management, including
+  cross-user isolation, the plan limit, duplicate URLs and the audit trail.
 
 ### Phase 5 — Monitoring engine
 

@@ -142,6 +142,17 @@ RLS tests require a real PostgreSQL instance. They read `DATABASE_URL` and
 `DATABASE_ADMIN_URL` from the environment and **fail loudly** when those are
 absent — never silently pass.
 
+### 4.1 Implemented suites
+
+| Suite                                      | Tests | Covers                                                                                     |
+| ------------------------------------------ | ----- | ------------------------------------------------------------------------------------------ |
+| `tests/integration/auth-flow.test.ts`      | 5     | sign-up stores a hashed password; unverified email refused; session issued; bad credentials  |
+| `tests/integration/rls-isolation.test.ts`  | 14    | role privileges; cross-tenant select/update/delete on every user-owned table                 |
+| `tests/integration/website-management.test.ts` | 13 | create, duplicate URL, private address, plan limit, interval guard, cross-user isolation, update, toggle, delete, audit trail |
+
+Each website-management test creates its own throwaway user, so the free
+plan's five-website limit never leaks between tests.
+
 ## 5. E2E scenarios (Playwright)
 
 1. Sign up → land on the dashboard → empty state shown.
