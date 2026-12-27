@@ -9,6 +9,10 @@ export default defineConfig({
     environment: "node",
     include: ["tests/unit/**/*.test.ts", "tests/integration/**/*.test.ts"],
     passWithNoTests: true,
+    // Integration tests talk to a remote Postgres and hash passwords, so the
+    // default 5s budget is too tight on a cold or slow connection.
+    testTimeout: 30000,
+    hookTimeout: 30000,
     coverage: {
       provider: "v8",
       reportsDirectory: "coverage",
