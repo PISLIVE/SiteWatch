@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "worker": "bun --preload ./scripts/server-only-shim.ts src/workers/index.ts",
     "build": "next build",
     "start": "next start",
     "typecheck": "NODE_OPTIONS=--max-old-space-size=1024 tsc --noEmit",
@@ -15,7 +16,8 @@
     "test:coverage": "vitest run --coverage",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "worker:smoke": "bun --preload ./scripts/server-only-shim.ts scripts/worker-smoke.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
