@@ -22,7 +22,7 @@ HTTP request to it. That single fact creates the dominant risk in the system:
 | T2  | SSRF via redirect             | Bypass URL-string validation by redirecting to a private IP                    | Redirect validation + no auto-follow (§4.3)                  |
 | T3  | DNS rebinding                 | Hostname resolves public at validation time, private at connect time           | Resolve-then-pin (§4.4)                                      |
 | T4  | Broken access control (IDOR)  | Read/act on another user's websites, incidents, notifications                  | Server-side ownership checks + RLS (§5)                      |
-| T5  | Credential theft              | Session hijack, password reset abuse                                           | Supabase Auth, HttpOnly cookies, verified sessions (§3)      |
+| T5  | Credential theft              | Session hijack, password reset abuse                                           | Better Auth, HttpOnly cookies, verified sessions (§3)        |
 | T6  | Credential exposure in bundle | Service-role key leaks to browser                                              | Server-only module boundary, `NEXT_PUBLIC_*` allow-list (§6) |
 | T7  | Email abuse                   | Spam relay via the notification system                                         | Rate limits, per-user quotas, template-only content (§8)     |
 | T8  | Resource exhaustion / DoS     | Slow checks pile up, table growth, API abuse                                   | Timeouts, size caps, bounded concurrency, retention (§7, §9) |
@@ -35,7 +35,7 @@ HTTP request to it. That single fact creates the dominant risk in the system:
 
 ## 2. Authentication
 
-- Supabase Auth with email/password. SiteWatch never handles raw passwords.
+- Better Auth with email/password. SiteWatch never handles raw passwords.
 - Sessions are validated **server-side** on every protected request. The client
   never asserts "the user is logged in" as an authority.
 - `proxy.ts` performs only _optimistic_ redirects (no session → redirect to
@@ -55,9 +55,9 @@ HTTP request to it. That single fact creates the dominant risk in the system:
   A `404` (not `403`) is returned for resources the caller does not own, to
   avoid confirming the existence of another tenant's data.
 - Plan limits are enforced server-side; the frontend only mirrors them for UX.
-- The monitoring worker uses the service-role client and is the _only_ place
-  that bypasses RLS. It must never serve data over HTTP without re-checking
-  ownership.
+- The monitoring worker uses the privileged (owner) client and is the _only_
+  place that bypasses RLS. It must never serve data over HTTP without
+  re-checking ownership.
 
 ## 4. SSRF protection (CRITICAL)
 
@@ -130,16 +130,18 @@ Response bodies are streamed and truncated, never buffered whole.
 ### 5.1 Row Level Security
 
 Every user-owned table has RLS **enabled** and an explicit policy. Policies
-use `auth.uid() = user_id`. The `service_role` bypasses RLS and is used only
-by the worker and admin scripts.
+compare `user_id` against `sitewatch.current_user_id()`, which reads the
+session GUC `app.user_id` set per transaction by the data access layer. The
+database owner role has `BYPASSRLS` and is used only by the worker and admin
+scripts.
 
 ### 5.2 Least privilege
 
-- The web application uses the **user-scoped** client (anon key + user
-  session). It cannot read other users' rows even if application code is
-  buggy.
-- The service-role key exists only in server-side worker code and is never
-  referenced from a client component.
+- The web application connects as `sitewatch_app`, a role created with
+  `NOSUPERUSER NOBYPASSRLS`. It cannot read other users' rows even if
+  application code is buggy.
+- The privileged connection string (`DATABASE_ADMIN_URL`) exists only in
+  server-side worker code and is never referenced from a client component.
 
 ### 5.3 Query safety
 
@@ -156,8 +158,8 @@ notification preferences changed) write an `audit_logs` row.
 
 - All secrets live in environment variables (see `.env.example`).
 - Only `NEXT_PUBLIC_*` variables reach the browser, and none of them may be
-  secret. The publishable/anon key is safe by design; the service-role key is
-  not.
+  secret. `DATABASE_URL`, `DATABASE_ADMIN_URL` and `BETTER_AUTH_SECRET` are
+  server-only.
 - `.env`, `.env*.local` are git-ignored. `.env.example` contains placeholders
   only.
 - Secret values are never logged. Loggers redact `authorization`, `cookie`,
@@ -180,7 +182,7 @@ notification preferences changed) write an `audit_logs` row.
 - **XSS** — React auto-escaping everywhere; no `dangerouslySetInnerHTML` on
   user content; strict Content-Security-Policy.
 - **CSRF** — SameSite cookies + server-side token on state-changing
-  cross-origin requests; Supabase auth uses HttpOnly cookies.
+  cross-origin requests; Better Auth uses HttpOnly cookies.
 - **Clickjacking** — `X-Frame-Options: DENY` / CSP `frame-ancestors 'none'`.
 - **Open redirects** — redirects are internal paths only; external targets
   must be in an allow-list.

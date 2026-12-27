@@ -1,28 +1,46 @@
-import { NextResponse } from 'next/server'
-import type { NextRequest } from 'next/server'
+import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+
+/**
+ * Optimistic redirect only.
+ *
+ * The real access check happens in the `(app)` route group layout and in the
+ * data access layer, where the session is validated server-side. This proxy
+ * merely avoids rendering a private page for a visitor who clearly has no
+ * session cookie.
+ */
+const PROTECTED_PREFIXES = ["/dashboard", "/websites", "/incidents", "/settings"];
+
+function hasSessionCookie(request: NextRequest): boolean {
+  return request.cookies.getAll().some((cookie) =>
+    /better-auth|session/i.test(cookie.name),
+  );
+}
 
 export function proxy(request: NextRequest) {
-  // Skip middleware for API routes, static files, and Next.js internals
-  if (
-    request.nextUrl.pathname.startsWith('/api/') ||
-    request.nextUrl.pathname.startsWith('/_next/') ||
-    request.nextUrl.pathname.includes('.')
-  ) {
-    return NextResponse.next()
-  }
+  const { pathname } = request.nextUrl;
 
-  return NextResponse.next()
+  const isProtected = PROTECTED_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+
+  if (!isProtected) return NextResponse.next();
+
+  if (hasSessionCookie(request)) return NextResponse.next();
+
+  const signInUrl = request.nextUrl.clone();
+  signInUrl.pathname = "/sign-in";
+  signInUrl.search = "";
+  signInUrl.searchParams.set("redirectTo", pathname);
+
+  return NextResponse.redirect(signInUrl);
 }
 
 export const config = {
   matcher: [
-    /*
-     * Match all request paths except for the ones starting with:
-     * - api (API routes)
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     */
-    '/((?!api|_next/static|_next/image|favicon.ico).*)',
+    "/dashboard/:path*",
+    "/websites/:path*",
+    "/incidents/:path*",
+    "/settings/:path*",
   ],
-}
+};

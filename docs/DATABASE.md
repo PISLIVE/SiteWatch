@@ -1,11 +1,14 @@
 # SiteWatch — Database
 
-PostgreSQL, managed by Supabase in the free beta. All timestamps are stored in
-UTC (`timestamptz`). All identifiers are `uuid` with a client-side default
-(`gen_random_uuid()`), so the same schema works outside Supabase.
+PostgreSQL, hosted on Neon in the free beta. All timestamps are stored in
+UTC (`timestamptz`). Domain identifiers are `uuid` with a database-side
+default (`gen_random_uuid()`); auth identifiers are `text`, because Better
+Auth owns the `user` table.
 
-**Implementation status:** the schema below is the design. Migrations have not
-been written yet (Phase 2).
+**Implementation status:** the schema, migrations and RLS policies are
+implemented (Phase 2). The Drizzle schema lives in
+`src/lib/db/schema/index.ts`; the auth tables are generated into
+`src/lib/db/schema/auth-schema.ts`. Migrations are in `drizzle/`.
 
 ---
 
@@ -310,32 +313,42 @@ Append-only record of privileged actions.
 
 ## 3. RLS policy matrix
 
-`service_role` bypasses RLS. Every other role must satisfy the policies below.
-`auth.uid()` is the caller's user id.
+The runtime role `sitewatch_app` has **no** `BYPASSRLS`, so every statement it
+issues is filtered by the policies below. The identity is the session GUC
+`app.user_id`, read through `sitewatch.current_user_id()`; when no identity is
+pinned the function returns `NULL` and every comparison fails closed.
 
-| Table                      | SELECT                 | INSERT                 | UPDATE             | DELETE             |
-| -------------------------- | ---------------------- | ---------------------- | ------------------ | ------------------ |
-| `profiles`                 | own row                | —                      | own row            | —                  |
-| `websites`                 | `user_id = auth.uid()` | `user_id = auth.uid()` | own row            | own row            |
-| `monitoring_configs`       | via parent website     | via parent website     | via parent website | via parent website |
-| `monitoring_checks`        | via parent website     | service only           | service only       | service only       |
-| `incidents`                | via parent website     | service only           | service only       | service only       |
-| `notifications`            | `user_id = auth.uid()` | service only           | service only       | service only       |
-| `notification_preferences` | own row                | own row                | own row            | own row            |
-| `subscriptions`            | own row                | service only           | service only       | service only       |
-| `usage_records`            | own rows               | service only           | service only       | service only       |
-| `audit_logs`               | own rows               | service only           | —                  | —                  |
+| Table                      | Owner column / link                    | Policy            |
+| -------------------------- | --------------------------------------- | ----------------- |
+| `profiles`                 | `id` (= auth user id)                   | `for all` owner   |
+| `websites`                 | `user_id`                               | `for all` owner   |
+| `notification_preferences` | `user_id`                               | `for all` owner   |
+| `subscriptions`            | `user_id`                               | `for all` owner   |
+| `usage_records`            | `user_id`                               | `for all` owner   |
+| `notifications`            | `user_id`                               | `for all` owner   |
+| `audit_logs`               | `user_id`                               | `for all` owner   |
+| `monitoring_configs`       | `website_id` → `websites.user_id`       | `for all` parent  |
+| `monitoring_checks`        | `website_id` → `websites.user_id`       | `for all` parent  |
+| `incidents`                | `website_id` → `websites.user_id`       | `for all` parent  |
 
-Child-row policies use `EXISTS (SELECT 1 FROM websites w WHERE w.id = <child>.website_id AND w.user_id = auth.uid())`.
+Each policy is a single `for all` statement: `USING` gates reads and deletes,
+`WITH CHECK` gates writes so a row can never be re-pointed at a different
+owner.
 
-All tables also have `FORCE ROW LEVEL SECURITY` so the table owner is
-constrained too, and a service-role-only role is used by the worker.
+Child-row policies use `EXISTS (SELECT 1 FROM websites w WHERE w.id = <child>.website_id AND w.user_id = sitewatch.current_user_id())`. The `websites` table has its own policy, so the sub-select is filtered by it too.
+
+All tables also have `FORCE ROW LEVEL SECURITY`, so the table owner is
+constrained as well. The monitoring worker connects as the owner role
+(`neondb_owner`, which has `BYPASSRLS`) and is the only component that reads
+across tenants.
 
 ---
 
 ## 4. Migration strategy
 
-- One file per change: `supabase/migrations/NNNN_description.sql`.
+- One file per change: `drizzle/NNNN_description.sql`.
+- `drizzle/0000_*.sql` is generated by Drizzle Kit; `drizzle/0001_rls_policies.sql`
+  is hand-written static SQL and must be reviewed carefully.
 - Never edit an applied migration — add a new one.
 - Migrations are forward-only; destructive changes are split into
   expand → backfill → contract.

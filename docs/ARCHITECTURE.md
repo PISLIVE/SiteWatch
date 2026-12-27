@@ -5,13 +5,13 @@
 1. **Monitoring is not a request.** Checks happen in a worker process. A page
    load never triggers a check.
 2. **Two trust levels.** The web app runs as the _user_ (RLS applies). The
-   worker runs as the _system_ (service role). Business logic is shared; the
-   data access layer is not.
+   worker runs as the _system_ (owner role, `BYPASSRLS`). Business logic is
+   shared; the data access layer is not.
 3. **Everything user-supplied is hostile.** URLs, emails, names and payloads
    are validated at the boundary with Zod and, for URLs, re-validated at
    connection time.
 4. **Provider-specific code sits behind interfaces.** `EmailProvider`,
-   `Scheduler`, `CheckRunner`, `Database`. Swapping Supabase for Neon, or
+   `Scheduler`, `CheckRunner`, `Database`. Swapping Neon for any other
    Resend for SES, touches one adapter.
 5. **Idempotent jobs.** A check can run twice without corrupting state;
    incidents cannot be duplicated.
@@ -40,7 +40,7 @@
             │                    └──────────┬───────────────────┘
             │                               │
             │  ┌────────────────────────────┴───────────────┐
-            └─►│  PostgreSQL (Supabase)  +  RLS             │
+            └─►│  PostgreSQL (Neon)  +  Postgres RLS       │
                │  profiles, websites, monitoring_*, incidents,│
                │  notifications, subscriptions, audit_logs    │
                └─────────────┬──────────────────────────────┘
@@ -56,7 +56,7 @@
 | ----------------- | ----------------------- | -------------------------------------- | ------------------------------------- |
 | UI primitives     | `src/components/ui`     | shadcn components                      | react, ui utils                       |
 | Product UI        | `src/components/**`     | Screens and widgets                    | ui, `src/lib/validation` (types only) |
-| Data Access Layer | `src/lib/db`            | Queries + ownership scoping            | `@supabase/ssr`, server-only          |
+| Data Access Layer | `src/lib/db`            | Queries + ownership scoping            | `drizzle-orm`, `pg`, server-only      |
 | Validation        | `src/lib/validation`    | Zod schemas                            | zod                                   |
 | Security          | `src/lib/security`      | SSRF-safe fetch, IP checks, rate limit | node built-ins                        |
 | Monitoring        | `src/lib/monitoring`    | Check, classify, incident lifecycle    | security, db (system)                 |
@@ -105,7 +105,7 @@ src/
     plans.ts      plan limits (single source of truth)
   workers/
     index.ts      worker entrypoint
-supabase/migrations/*.sql
+drizzle/*.sql   versioned SQL migrations (generated + hand-written RLS)
 tests/
   unit/  integration/  e2e/
 docs/
@@ -157,8 +157,8 @@ Authoritative rules live in `SECURITY.md`. Implementation points:
 - `src/lib/security/rate-limit.ts` — in-memory limiter (single instance) with a
   documented path to Redis.
 - `proxy.ts` — optimistic redirect only.
-- `src/lib/db/admin.ts` — service-role client, `import "server-only"`, only
-  imported by the worker.
+- `src/lib/db/index.ts` — `adminDb` (privileged, `import "server-only"`), only
+  imported by the worker and by migration tooling.
 
 ## 9. Roadmap
 
@@ -170,17 +170,24 @@ are met **and** the verification commands have been executed successfully.
 - ✅ Root docs (`PROJECT.md`, `AGENTS.md`, `SECURITY.md`, `README.md`,
   `.env.example`, `CHANGELOG.md`).
 - ✅ `docs/` technical documentation set.
+- ✅ `lint`, `typecheck`, `test`, `test:integration`, `test:coverage` scripts in
+  `package.json`.
 - ⬜ Review and approval of this documentation set.
-- ⬜ Add `lint`, `test`, `test:integration`, `test:e2e` scripts to
-  `package.json` (currently only `typecheck` exists).
 
-### Phase 2 — Database and authentication
+### Phase 2 — Database and authentication — ✅ Done
 
-- ⬜ Supabase migrations for all ten entities + RLS policies + indexes.
-- ⬜ Supabase server/browser/admin clients.
-- ⬜ Auth pages: signup, login, logout, verify, forgot/reset password.
-- ⬜ Protected route group + server-side session helper.
-- ⬜ Integration tests: auth flow, RLS isolation (user A vs user B).
+- ✅ Drizzle schema for the ten domain entities + the four Better Auth tables,
+  with indexes and unique constraints.
+- ✅ Migrations in `drizzle/`: a generated migration plus a hand-written
+  `0001_rls_policies.sql` (schema, `current_user_id()`, `ENABLE`/`FORCE` RLS,
+  ownership policies, least-privilege grants).
+- ✅ Data access layer with three clients: runtime (`DATABASE_URL`, no
+  BYPASSRLS), privileged admin (DDL/worker), and `withUser()` which sets the
+  `app.user_id` GUC per transaction.
+- ✅ Auth pages: sign-up, sign-in, sign-out, email verification, forgot/reset
+  password.
+- ✅ Protected route group + server-side session helper (`requireUser()`).
+- ✅ Integration tests: auth flow (5) and RLS isolation (14).
 
 ### Phase 3 — Landing page and dashboard shell
 
@@ -230,7 +237,7 @@ are met **and** the verification commands have been executed successfully.
 
 ### Phase 10 — Free beta deployment
 
-- ⬜ Supabase free-tier project, Resend domain verified.
+- ⬜ Neon free-tier project, Resend domain verified.
 - ⬜ Web app on Vercel, worker on an always-on free host.
 - ⬜ Monitoring of the monitor (worker heartbeat).
 
@@ -255,5 +262,5 @@ are met **and** the verification commands have been executed successfully.
 | Incident flapping                                                     | Alert fatigue, distrust                   | Confirmation thresholds, hysteresis, dedupe keys                                                                      |
 | `monitoring_checks` table growth                                      | Slow queries, storage                     | Retention job, index on `(website_id, checked_at desc)`                                                               |
 | Rate limiter in process memory                                        | Ineffective across instances              | Documented Redis migration in `docs/SCALABILITY.md`                                                                   |
-| Dual auth providers in the environment (Supabase vs Better Auth/Neon) | Rework                                    | Keep provider-specific code behind the Data Access Layer and `EmailProvider` interfaces so the choice stays swappable |
+| Provider lock-in (Neon + Drizzle + Better Auth)                         | Rework                                    | Keep provider-specific code behind the Data Access Layer and `EmailProvider` interfaces so the choice stays swappable |
 | Monolith coupling to monitoring                                       | Cannot scale workers independently        | Worker is a separate entrypoint with no Next.js runtime dependency                                                    |

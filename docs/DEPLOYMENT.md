@@ -4,13 +4,13 @@
 
 | Environment   | Purpose           | DB                                               | Email                 | Worker                    |
 | ------------- | ----------------- | ------------------------------------------------ | --------------------- | ------------------------- |
-| `development` | Local development | Supabase free project (or local Docker Postgres) | `EMAIL_DISABLED=true` | `bun run worker` locally  |
+| `development` | Local development | Neon dev branch (or local Docker Postgres)       | `EMAIL_DISABLED=true` | `bun run worker` locally  |
 | `test`        | Automated tests   | Ephemeral / test schema                          | disabled              | in-process test scheduler |
-| `beta`        | Free beta         | Supabase free tier                               | Resend free tier      | always-on free host       |
+| `beta`        | Free beta         | Neon free tier                                   | Resend free tier      | always-on free host       |
 | `production`  | Paid launch       | Managed Postgres w/ pooling                      | Resend / SES          | dedicated worker hosts    |
 
-Each environment has its own `.env` file and its own Supabase project. Never
-point two environments at the same database.
+Each environment has its own `.env` file and its own database (use a Neon
+branch per environment). Never point two environments at the same database.
 
 ## 2. Build and verify
 
@@ -33,10 +33,12 @@ sandbox previews and must not ship.
 1. Import the repository.
 2. Add every environment variable from `.env.example` to the project's
    Environment Variables — split by _Preview_ and _Production_.
-3. `SUPABASE_SERVICE_ROLE_KEY` is **not** needed by the web app; omit it unless
-   the worker runs on Vercel (it does not).
-4. Set `APP_URL` to the production domain and add it to Supabase's
-   Auth → URL configuration (Site URL + Redirect URLs).
+3. `DATABASE_ADMIN_URL` is **not** needed by the web app; omit it unless the
+   worker runs on Vercel (it does not). The web app connects with
+   `DATABASE_URL` only, and that role must not have `BYPASSRLS`.
+4. Set `APP_URL` and `BETTER_AUTH_URL` to the production domain. The app
+   derives the origin from the request in development, but production must be
+   explicit so auth callbacks and email links are correct.
 5. Deploy. The build command is `bun run build`; the output is the default
    Next.js build.
 
@@ -82,7 +84,8 @@ function.
 
 Worker requirements:
 
-- `SUPABASE_SERVICE_ROLE_KEY` — the worker needs the service-role client.
+- `DATABASE_ADMIN_URL` — the worker needs the privileged role that owns the
+  schema.
 - `RESEND_API_KEY` and `EMAIL_FROM` — unless `EMAIL_DISABLED=true`.
 - `APP_URL` / `INTERNAL_API_SECRET` — for the heartbeat endpoint.
 - A process manager (systemd, Docker `restart: unless-stopped`, or a
@@ -120,9 +123,8 @@ hidden.
 ## 5. Database migrations
 
 ```bash
-supabase link --project-ref <ref>
-supabase db push --dry-run    # inspect first
-supabase db push
+bun run db:generate   # after changing the Drizzle schema
+bun run db:migrate    # apply pending migrations (uses DATABASE_ADMIN_URL)
 ```
 
 Rules:
@@ -142,8 +144,9 @@ Rules:
 
 ## 7. Backup and restore
 
-- Supabase free tier: daily logical backups are available in the dashboard;
-  export them to external storage weekly.
+- Neon free tier: point-in-time restore and branch history are available in
+  the console; export a logical backup (`pg_dump`) to external storage
+  weekly.
 - Self-hosted Postgres: `pg_dump` on a schedule, retained 30 days.
 - Restore drill (quarterly):
   1. Provision a scratch database.
@@ -172,9 +175,11 @@ Backups contain user data — encrypt them and restrict access.
 
 ## 10. Security checklist before production
 
-- [ ] `SUPABASE_SERVICE_ROLE_KEY` present only in worker/server env
+- [ ] `DATABASE_ADMIN_URL` present only in worker/server env
+- [ ] `DATABASE_URL` role has `NOBYPASSRLS` (verify with `rolbypassrls`)
 - [ ] `NEXT_PUBLIC_*` contains no secret
-- [ ] `APP_URL` is the production origin and is registered with Supabase Auth
+- [ ] `APP_URL` and `BETTER_AUTH_URL` are the production origin
+- [ ] `BETTER_AUTH_SECRET` is set and is not the development value
 - [ ] Rate limits enabled
 - [ ] Security headers (CSP, `X-Frame-Options`, `Referrer-Policy`) set
 - [ ] SMTP/domain verified in Resend with SPF + DKIM

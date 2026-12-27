@@ -1,65 +1,88 @@
-import Image from "next/image";
+import Link from "next/link";
+import { Activity, BellRing, ShieldCheck } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+
+const FEATURES = [
+  {
+    icon: Activity,
+    title: "Availability and response time",
+    body: "Every site is checked on a schedule. You see whether it is up, degraded or down, and how fast it answered.",
+  },
+  {
+    icon: BellRing,
+    title: "Alerts while you sleep",
+    body: "SiteWatch keeps checking after you close the laptop, and emails you the moment something breaks or recovers.",
+  },
+  {
+    icon: ShieldCheck,
+    title: "SSL expiry warnings",
+    body: "Certificate expiry is tracked for you, with enough notice to renew before a site goes dark.",
+  },
+];
 
 export default function Home() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <div className="flex min-h-svh flex-col bg-background">
+      <header className="mx-auto flex w-full max-w-5xl items-center justify-between px-4 py-6">
+        <Link href="/" className="flex items-center gap-2 font-semibold">
+          <span
+            aria-hidden
+            className="flex size-7 items-center justify-center rounded-md bg-primary text-xs font-bold text-primary-foreground"
+          >
+            SW
+          </span>
+          SiteWatch
+        </Link>
+        <nav className="flex items-center gap-2">
+          <Button asChild variant="ghost" size="sm">
+            <Link href="/sign-in">Sign in</Link>
+          </Button>
+          <Button asChild size="sm">
+            <Link href="/sign-up">Get started</Link>
+          </Button>
+        </nav>
+      </header>
+
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4">
+        <section className="py-16 sm:py-24">
+          <p className="text-sm font-medium text-muted-foreground">
+            Website health monitoring
           </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+          <h1 className="mt-3 max-w-2xl text-4xl font-semibold tracking-tight sm:text-5xl">
+            Know when your website needs attention.
+          </h1>
+          <p className="mt-5 max-w-xl text-lg text-muted-foreground">
+            Add the sites you depend on. SiteWatch checks them around the
+            clock and tells you when one goes down, slows down or is about to
+            lose its SSL certificate.
+          </p>
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <Button asChild size="lg">
+              <Link href="/sign-up">Monitor your first site</Link>
+            </Button>
+            <Button asChild size="lg" variant="outline">
+              <Link href="/sign-in">Sign in</Link>
+            </Button>
+          </div>
+        </section>
+
+        <section className="grid gap-8 border-t py-16 sm:grid-cols-3">
+          {FEATURES.map((feature) => (
+            <div key={feature.title} className="space-y-2">
+              <feature.icon className="size-5 text-muted-foreground" />
+              <h2 className="text-base font-medium">{feature.title}</h2>
+              <p className="text-sm text-muted-foreground">{feature.body}</p>
+            </div>
+          ))}
+        </section>
       </main>
+
+      <footer className="border-t">
+        <div className="mx-auto w-full max-w-5xl px-4 py-6 text-sm text-muted-foreground">
+          SiteWatch — website health monitoring.
+        </div>
+      </footer>
     </div>
   );
 }

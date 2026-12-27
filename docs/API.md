@@ -13,7 +13,7 @@ implementation must satisfy. They are not live yet.
 ### Authentication
 
 Authenticated endpoints read the session from the HttpOnly session cookie
-established by Supabase SSR. There are no bearer tokens in the browser.
+established by Better Auth. There are no bearer tokens in the browser.
 
 ```http
 Cookie: sb-<project-ref>-auth-token=...
@@ -266,7 +266,7 @@ The dashboard can show "monitoring engine last seen".
 Returns websites whose next check is due, limited by `limit` (max 500).
 
 These endpoints are excluded from the public API surface by the same
-allow-list mechanism that protects the service-role key.
+allow-list mechanism that protects the admin database credentials.
 
 ---
 

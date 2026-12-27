@@ -66,7 +66,7 @@ For every task:
 - **Naming**: files in `kebab-case.ts`; React components `PascalCase.tsx`;
   API route folders `kebab-case`.
 - **Server-only modules**: any file touching secrets, the database admin
-  client or the service-role key must start with `import "server-only";`.
+  client or the admin connection string must start with `import "server-only";`.
 - **Client components** must be prefixed `use client` and must never import
   server-only modules.
 - **Zod** is the single source of truth for input validation. Validate at the
@@ -87,7 +87,7 @@ These are non-negotiable unless the agent explains why in writing first.
    (`src/lib/security/safe-fetch.ts`). Raw `fetch` to a user-supplied URL is
    forbidden outside that module and its tests.
 4. **Provider-specific code lives behind an interface**: `EmailProvider`,
-   `Scheduler`, `Database` access layer. Swapping Supabase/Resend must not
+   `Scheduler`, `Database` access layer. Swapping Neon/Resend must not
    require rewriting business logic.
 5. **Authorization is enforced server-side on every resource.** Hiding a
    button is not authorization.

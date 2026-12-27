@@ -16,21 +16,27 @@
 | Suite       | Runner                        | Location            |
 | ----------- | ----------------------------- | ------------------- |
 | Unit        | Vitest                        | `tests/unit`        |
-| Integration | Vitest + test Supabase schema | `tests/integration` |
+| Integration | Vitest + a real PostgreSQL database | `tests/integration` |
 | E2E         | Playwright                    | `tests/e2e`         |
 | Lint        | ESLint                        | —                   |
 | Types       | `tsc --noEmit`                | —                   |
 
-Scripts (to be added in Phase 1 completion):
+Scripts in `package.json`:
 
 ```json
 {
-  "test": "vitest run tests/unit",
-  "test:integration": "vitest run tests/integration",
-  "test:e2e": "playwright test",
-  "lint": "eslint ."
+  "test": "vitest run tests/unit --passWithNoTests",
+  "test:integration": "vitest run tests/integration --passWithNoTests",
+  "test:watch": "vitest",
+  "test:coverage": "vitest run --coverage",
+  "lint": "eslint .",
+  "typecheck": "tsc --noEmit"
 }
 ```
+
+`vitest.config.ts` loads `dotenv/config` and aliases `server-only` to a no-op
+stub (`tests/stubs/server-only.ts`) so server modules can be imported in
+tests.
 
 ## 3. Unit test matrix
 
@@ -132,9 +138,9 @@ Scripts (to be added in Phase 1 completion):
 | Monitoring    | worker writes a check row; counters update; incident opens at the threshold; dedupe prevents a second open incident   |
 | Notifications | dedupe key prevents a duplicate row; failed send increments `attempts`; preferences suppress a type                   |
 
-RLS tests require a real Postgres instance (Supabase local or a test
-project). They are skipped, loudly, when `TEST_DATABASE_URL` is absent — never
-silently passed.
+RLS tests require a real PostgreSQL instance. They read `DATABASE_URL` and
+`DATABASE_ADMIN_URL` from the environment and **fail loudly** when those are
+absent — never silently pass.
 
 ## 5. E2E scenarios (Playwright)
 
@@ -146,7 +152,7 @@ silently passed.
 6. Delete a website → confirmation → removed.
 7. View incident history.
 8. Change notification preferences → persisted after reload.
-9. Log out → redirected to `/login` → protected page is unreachable.
+9. Log out → redirected to `/sign-in` → protected page is unreachable.
 10. Direct navigation to `/dashboard` while logged out → redirected.
 
 E2E runs against a locally seeded database; monitoring checks are stubbed via
@@ -173,7 +179,7 @@ Mirror of `SECURITY.md` §10. These are executed, not aspirational:
 - bun run typecheck
 - bun run lint
 - bun run test
-- bun run test:integration # requires TEST_DATABASE_URL secret
+- bun run test:integration # requires DATABASE_URL and DATABASE_ADMIN_URL secrets
 - bun run build
 ```
 

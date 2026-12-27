@@ -8,7 +8,7 @@ first, at what scale, and what the migration path looks like.
 
 - Monorepo, single deployable web app + a separate worker process.
 - Stateless web app (no sticky sessions required).
-- PostgreSQL (Supabase) with RLS.
+- PostgreSQL (Neon) with RLS enforced by Postgres.
 - In-process scheduler with a bounded worker loop.
 - No Redis, no queue, no cache — all three are avoided at current scale.
 
@@ -21,7 +21,7 @@ first, at what scale, and what the migration path looks like.
 | Web app       | 1 Vercel instance                       |
 | Worker        | 1 process, `MONITOR_MAX_CONCURRENCY=10` |
 | Checks/minute | ~17 (2 500 sites × 5 min)               |
-| Database      | Supabase free tier, daily backups       |
+| Database      | Neon free tier, daily backups            |
 | Rate limiting | In-memory (single web instance)         |
 
 Risks: none blocking. Retention job keeps `monitoring_checks` small.
@@ -65,7 +65,7 @@ query then becomes `WHERE hash(id) % N = <shard>`.
 | ------------------------- | ------------------------------- | ---------------------------------- | --------------------------------------- |
 | `monitoring_checks` rows  | ~10M                            | Slow dashboard aggregations        | Monthly partitions, retention, rollups  |
 | Worker concurrency        | ~1 000 checks/min per process   | Checks queue up, intervals slip    | More processes, then a queue            |
-| Supabase connection limit | ~200 concurrent                 | Pooler errors                      | Connection pooling, short-lived queries |
+| Neon connection limit     | ~100 concurrent on the free plan | Pooler errors                      | Connection pooling, short-lived queries |
 | In-memory rate limiter    | 1 web instance                  | Limits reset on deploy, not shared | Redis                                   |
 | Dashboard aggregate query | 10k checks/user without indexes | p95 latency > 1 s                  | Cached rollups table                    |
 | Email send rate           | Resend free tier (~100/day)     | Free beta users exceed quota       | Digest mode, upgrade, own SMTP          |
@@ -112,7 +112,7 @@ scheduled, this change is confined to `src/lib/scheduler/`.
 
 ### Connection management
 
-- Use the Supabase pooler (transaction mode) in production.
+- Use Neon's pooled connection string (pooled mode) in production.
 - Never hold a client connection across a network request.
 
 ## 6. Compute scaling
@@ -127,7 +127,7 @@ scheduled, this change is confined to `src/lib/scheduler/`.
 
 The product must remain viable at ₹0 during the beta:
 
-- Free tiers: Supabase, Resend, Vercel, Fly.io.
+- Free tiers: Neon, Resend, Vercel, Fly.io.
 - Retries are bounded; the engine never retries indefinitely.
 - Retention prevents unbounded storage growth.
 - Digest mode reduces email volume, the main metered cost.

@@ -11,8 +11,9 @@ validity and incidents, then notifies them by email when something breaks.
 
 | Item                                 | State       |
 | ------------------------------------ | ----------- |
-| Phase 1 — Foundation & documentation | In progress |
-| Phases 2–12                          | Not started |
+| Phase 1 — Foundation & documentation | Done        |
+| Phase 2 — Database and authentication | Done — schema, RLS policies, auth pages, session handling, dashboard shell |
+| Phases 3–12                          | Not started |
 
 This document reflects the **planned** product. Sections explicitly marked
 _Implemented_ describe shipped behaviour; everything else is design intent and
@@ -108,9 +109,11 @@ server-side.
   shadcn/ui, Lucide icons.
 - **Backend** — Next.js server components, route handlers and server actions;
   shared business-logic modules under `src/lib`.
-- **Database** — PostgreSQL (Supabase managed), Row Level Security on all
-  user-owned tables.
-- **Auth** — Supabase Auth (email/password, email verification, recovery).
+- **Database** — PostgreSQL (Neon hosted), Row Level Security on all
+  user-owned tables, enforced by Postgres itself.
+- **ORM** — Drizzle ORM with versioned SQL migrations.
+- **Auth** — Better Auth (email/password, email verification, recovery),
+  sessions in HttpOnly cookies.
 - **Monitoring engine** — standalone TypeScript worker process, independent of
   the web app, with a scheduler abstraction.
 - **Email** — Resend, behind an `EmailProvider` interface.
@@ -124,11 +127,10 @@ server-side.
 ```
 src/
   app/            routes (marketing, auth, app, api)
-  components/     ui/ (shadcn), marketing/, dashboard/, websites/
+  components/     ui/ (shadcn), auth/, app/, dashboard/, websites/
   lib/            db, monitoring, notifications, scheduler, security, validation
   workers/        monitoring worker entrypoint
-supabase/
-  migrations/     versioned SQL migrations
+drizzle/          versioned SQL migrations (generated + custom RLS)
 docs/             architecture, database, api, monitoring, deployment, testing
 tests/            unit, integration, e2e
 ```
