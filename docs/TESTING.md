@@ -155,6 +155,7 @@ absent — never silently pass.
 | `tests/integration/rls-isolation.test.ts`  | 14    | role privileges; cross-tenant select/update/delete on every user-owned table                 |
 | `tests/integration/website-management.test.ts` | 13 | create, duplicate URL, private address, plan limit, interval guard, cross-user isolation, update, toggle, delete, audit trail |
 | `tests/integration/monitoring-persistence.test.ts` | 8 | status/counter transitions against thresholds, `claimDueWebsites` due-window and paused-skip |
+| `tests/integration/monitoring-history.test.ts` | 6 | own-check reads, `since`/limit filters, latest-per-website, RLS isolation and `findExpiringSsl` |
 
 Unit suites added in Phase 5 (all in `tests/unit`):
 
@@ -166,6 +167,7 @@ Unit suites added in Phase 5 (all in `tests/unit`):
 | `monitoring/scheduler.test.ts` | 5 | interval ticks, no overlap, graceful stop |
 | `monitoring/job-runner.test.ts` | 4 | bounded concurrency, per-host serialisation |
 | `monitoring/pipeline.test.ts` | 5 | HTTP+SSL composition, paused skip, persistence payload |
+| `monitoring/history.test.ts` | 18 | uptime/latency summaries, response series, SSL status and warning window |
 
 Each website-management test creates its own throwaway user, so the free
 plan's five-website limit never leaks between tests.

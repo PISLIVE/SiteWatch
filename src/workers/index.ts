@@ -12,7 +12,10 @@
  * gracefully, letting the in-flight checks finish.
  */
 
-import { claimDueWebsites } from "@/lib/db/queries/monitoring";
+import {
+  claimDueWebsites,
+  findExpiringSsl,
+} from "@/lib/db/queries/monitoring";
 import { JobRunner } from "@/lib/monitoring/job-runner";
 import { runCheck } from "@/lib/monitoring/pipeline";
 import { IntervalScheduler } from "@/lib/monitoring/scheduler";
@@ -90,6 +93,31 @@ export async function runCycle(): Promise<void> {
   );
 
   log("info", "worker", "cycle complete", { checked: due.length });
+
+  await reportSslWarnings();
+}
+
+/**
+ * Logs the certificates that are expired or inside the warning window.
+ *
+ * Detection only: the actual email is Phase 8. This runs every cycle so a
+ * newly expiring certificate is noticed promptly, and a failure here never
+ * fails the cycle.
+ */
+async function reportSslWarnings(): Promise<void> {
+  try {
+    const expiring = await findExpiringSsl();
+    if (expiring.length === 0) return;
+
+    log("warn", "worker", "ssl certificates expiring", {
+      count: expiring.length,
+      websiteIds: expiring.map((site) => site.websiteId),
+    });
+  } catch (error) {
+    log("error", "worker", "ssl expiry detection failed", {
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
 }
 
 /**

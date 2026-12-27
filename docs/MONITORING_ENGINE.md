@@ -4,11 +4,13 @@ The monitoring engine is the core of SiteWatch. It runs as an **independent
 Node/TypeScript process** (`src/workers/index.ts`), never inside a web request
 and never inside a serverless function that is only invoked by a page load.
 
-**Implementation status:** Phase 5 implements the check pipeline end to end —
-the scheduler, the worker loop, the SSRF-safe fetcher, the HTTP and TLS
-checkers, the classifier, and persistence of `monitoring_checks` plus website
-status/counters. Incidents (Phase 7) and email notifications (Phase 8) are
-**not** implemented yet; the worker records checks only.
+**Implementation status:** Phases 5 and 6 implement the check pipeline and the
+read/display path end to end — the scheduler, the worker loop, the SSRF-safe
+fetcher, the HTTP and TLS checkers, the classifier, persistence of
+`monitoring_checks`, uptime/response-time history with charts, and SSL status
+with an expiry countdown and warnings. Incidents (Phase 7) and email
+notifications (Phase 8) are **not** implemented yet; the worker records checks
+and logs SSL warnings only.
 
 ---
 
@@ -137,6 +139,27 @@ Flapping is the fastest way to destroy trust in a monitoring tool. Therefore:
   (default 14, user-configurable).
 - A certificate that fails validation is reported as `invalid` and raises a
   warning notification (and can mark the site `degraded`).
+
+### 6.1 Read path and UI (Phase 6)
+
+The web app never uses the worker's privileged client. It reads history
+through `queries/monitoring-history.ts`, which runs inside `withUser` so RLS
+scopes checks to websites the caller owns.
+
+- `listWebsiteChecks` and `getLatestCheck` feed the website detail page.
+- `listLatestChecksByWebsite` (a max-timestamp subquery) feeds the dashboard's
+  SSL warning surface.
+- Pure helpers in `src/lib/monitoring/history.ts` turn raw rows into the
+  figures shown:
+  - `summariseUptime` — counts per outcome, uptime percentage and mean
+    response time, within the plan's retention window.
+  - `buildResponseSeries` — the latency points for the response-time chart.
+  - `summariseSsl` / `sslWarningDue` — certificate status and expiry.
+
+SSL expiry **detection** is implemented: `findExpiringSsl` (worker) and the
+dashboard surface list certificates that are expired, untrusted, or inside
+`SSL_EXPIRY_WARNING_DAYS`. Email dispatch is Phase 8; the worker logs the
+detection each cycle.
 
 ## 7. Worker loop
 

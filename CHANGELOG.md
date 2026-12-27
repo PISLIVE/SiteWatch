@@ -295,6 +295,39 @@ passed, 14 files), `bun run test:integration` (40 passed, 4 files) and a live
 `bun run worker:smoke` (HTTP 200, valid SSL, one `monitoring_checks` row
 written, `consecutive_successes` incremented) were executed and passed.
 
+### Phase 6 — Uptime and SSL monitoring
+
+#### Added
+
+- `src/lib/monitoring/history.ts` — pure helpers that turn check rows into UI
+  figures: `summariseUptime`, `buildResponseSeries`, `summariseSsl` and
+  `sslWarningDue`.
+- `src/lib/db/queries/monitoring-history.ts` — user-scoped, RLS-backed reads:
+  `listWebsiteChecks`, `getLatestCheck` and `listLatestChecksByWebsite`
+  (max-timestamp subquery for one latest check per website).
+- Website detail page now shows uptime/latency cards, a response-time area
+  chart, an SSL status card with issuer and expiry countdown, and a recent
+  checks table.
+- Dashboard shows a warning for certificates that are expired, untrusted or
+  expiring within `SSL_EXPIRY_WARNING_DAYS`.
+- Worker `runCycle` logs SSL certificates entering the expiry window
+  (`findExpiringSsl`); email delivery is deferred to Phase 8.
+- Components: `response-time-chart`, `uptime-summary`, `ssl-status-card`,
+  `recent-checks-table`.
+- Tests: `tests/unit/monitoring/history.test.ts` (18) and
+  `tests/integration/monitoring-history.test.ts` (6).
+
+#### Changed
+
+- `docs/MONITORING_ENGINE.md`, `docs/ARCHITECTURE.md` and `docs/TESTING.md`
+  updated to describe the read/display path and the new suites.
+
+#### Verification
+
+`bun run typecheck` (clean), `bun run lint` (clean), `bun run test` (185
+passed, 15 files) and `bun run test:integration` (46 passed, 5 files) were
+executed and passed.
+
 ## [0.1.0] — Unreleased
 
 Initial project scaffold (Next.js 16, TypeScript strict, Tailwind v4,

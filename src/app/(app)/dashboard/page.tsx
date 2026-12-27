@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { Activity, Plus } from "lucide-react";
+import { Activity, Plus, ShieldAlert } from "lucide-react";
 
 import { RefreshButton } from "@/components/app/refresh-button";
 import { StatCard } from "@/components/dashboard/stat-card";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Empty,
@@ -14,13 +15,34 @@ import {
 } from "@/components/ui/empty";
 import { requireUser } from "@/lib/db/session";
 import { getDashboardSummary } from "@/lib/db/queries/dashboard";
+import { listLatestChecksByWebsite } from "@/lib/db/queries/monitoring-history";
+import { summariseSsl } from "@/lib/monitoring/history";
 import { getPlan } from "@/lib/plans";
 
 export const dynamic = "force-dynamic";
 
+const SSL_WARNING_DAYS = Number(process.env.SSL_EXPIRY_WARNING_DAYS ?? 14);
+
 export default async function DashboardPage() {
   const user = await requireUser();
-  const summary = await getDashboardSummary(user.id);
+  const [summary, latestChecks] = await Promise.all([
+    getDashboardSummary(user.id),
+    listLatestChecksByWebsite(user.id),
+  ]);
+
+  const now = new Date();
+  const sslWarnings = latestChecks
+    .map((check) => ({
+      websiteId: check.websiteId,
+      name: check.name,
+      summary: summariseSsl(check, now, SSL_WARNING_DAYS),
+    }))
+    .filter(
+      (row) =>
+        row.summary.status === "expiring" ||
+        row.summary.status === "expired" ||
+        row.summary.status === "invalid",
+    );
 
   const plan = getPlan("free");
   const remaining =
@@ -64,6 +86,39 @@ export default async function DashboardPage() {
           tone={summary.byStatus.down > 0 ? "danger" : "default"}
         />
       </section>
+
+      {sslWarnings.length > 0 ? (
+        <Alert variant="destructive">
+          <ShieldAlert />
+          <AlertTitle>
+            {sslWarnings.length}{" "}
+            {sslWarnings.length === 1 ? "certificate needs" : "certificates need"}{" "}
+            attention
+          </AlertTitle>
+          <AlertDescription>
+            <ul className="space-y-1">
+              {sslWarnings.map((row) => (
+                <li key={row.websiteId}>
+                  <Link
+                    href={`/websites/${row.websiteId}`}
+                    className="font-medium underline-offset-4 hover:underline"
+                  >
+                    {row.name}
+                  </Link>{" "}
+                  —{" "}
+                  {row.summary.status === "expired"
+                    ? "certificate expired"
+                    : row.summary.status === "invalid"
+                      ? "certificate not trusted"
+                      : `expires in ${row.summary.daysRemaining} ${
+                          row.summary.daysRemaining === 1 ? "day" : "days"
+                        }`}
+                </li>
+              ))}
+            </ul>
+          </AlertDescription>
+        </Alert>
+      ) : null}
 
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-4">

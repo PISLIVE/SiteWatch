@@ -5,14 +5,30 @@ import { ArrowLeft } from "lucide-react";
 import { RefreshButton } from "@/components/app/refresh-button";
 import { EditWebsiteForm } from "@/components/websites/edit-website-form";
 import { WebsiteActions } from "@/components/websites/website-actions";
+import { RecentChecksTable } from "@/components/websites/recent-checks-table";
+import { ResponseTimeChart } from "@/components/websites/response-time-chart";
+import { SslStatusCard } from "@/components/websites/ssl-status-card";
+import { UptimeSummaryCards } from "@/components/websites/uptime-summary";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireUser } from "@/lib/db/session";
 import { getWebsite } from "@/lib/db/queries/websites";
+import {
+  getLatestCheck,
+  listWebsiteChecks,
+} from "@/lib/db/queries/monitoring-history";
+import {
+  buildResponseSeries,
+  summariseSsl,
+  summariseUptime,
+} from "@/lib/monitoring/history";
 import { allowedIntervals, formatIntervalSeconds, resolveUserPlan } from "@/lib/plan-limits";
 
 export const dynamic = "force-dynamic";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const SSL_WARNING_DAYS = Number(process.env.SSL_EXPIRY_WARNING_DAYS ?? 14);
 
 type PageProps = {
   params: Promise<{ id: string }>;
@@ -42,6 +58,18 @@ export default async function WebsiteDetailPage({ params }: PageProps) {
     intervalList.push(intervalSeconds);
     intervalList.sort((a, b) => a - b);
   }
+
+  const now = new Date();
+  const since = new Date(now.getTime() - plan.retentionDays * DAY_MS);
+  const [checks, latest] = await Promise.all([
+    listWebsiteChecks(user.id, id, { since, limit: 500 }),
+    getLatestCheck(user.id, id),
+  ]);
+
+  const uptime = summariseUptime(checks);
+  const series = buildResponseSeries(checks, 60);
+  const ssl = summariseSsl(latest, now, SSL_WARNING_DAYS);
+  const recentChecks = checks.slice(0, 20);
 
   return (
     <div className="space-y-8">
@@ -75,6 +103,43 @@ export default async function WebsiteDetailPage({ params }: PageProps) {
           />
         </div>
       </div>
+
+      <UptimeSummaryCards summary={uptime} />
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle>Response time</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {series.length === 0 ? (
+              <p className="py-12 text-center text-sm text-muted-foreground">
+                No response-time data yet. The worker records one sample per
+                check.
+              </p>
+            ) : (
+              <ResponseTimeChart points={series} />
+            )}
+          </CardContent>
+        </Card>
+
+        <SslStatusCard summary={ssl} />
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Recent checks</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {recentChecks.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">
+              No checks recorded in the last {plan.retentionDays} days.
+            </p>
+          ) : (
+            <RecentChecksTable checks={recentChecks} />
+          )}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

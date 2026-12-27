@@ -96,11 +96,14 @@ src/
     app/          app-shell (sidebar + header), account-menu, refresh-button
     dashboard/    stat-card
     websites/     add-website-form  edit-website-form  website-actions
+                  response-time-chart  uptime-summary  ssl-status-card
+                  recent-checks-table
   lib/
     db/           client.ts  admin.ts  queries/  repositories/
                   queries/monitoring.ts (worker-only, admin client)
+                  queries/monitoring-history.ts (user-scoped reads)
     monitoring/   types.ts  classifier.ts  http-checker.ts  ssl-checker.ts
-                  scheduler.ts  job-runner.ts  pipeline.ts
+                  scheduler.ts  job-runner.ts  pipeline.ts  history.ts
     notifications/ provider.ts  resend-provider.ts  templates/  service.ts
     security/     safe-fetch.ts  ip-guard.ts  url-policy.ts  rate-limit.ts
     validation/   website.ts  auth.ts  api.ts
@@ -259,9 +262,9 @@ are met **and** the verification commands have been executed successfully.
 
 ### Phase 6 — Uptime and SSL monitoring
 
-- ⬜ Response-time history queries and charts.
-- ⬜ SSL validity, issuer, expiry countdown in the UI.
-- ⬜ Expiry warning scheduling.
+- ✅ Response-time history queries and charts.
+- ✅ SSL validity, issuer, expiry countdown in the UI.
+- ✅ Expiry warning scheduling.
 
 ### Phase 7 — Incident management
 

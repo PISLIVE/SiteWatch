@@ -264,6 +264,68 @@ export async function recentChecks(
 }
 
 /**
+ * A website whose certificate is expired or expiring soon.
+ */
+export type ExpiringSsl = {
+  websiteId: string;
+  userId: string;
+  name: string;
+  sslValidTo: Date | null;
+};
+
+/**
+ * The websites whose latest certificate is expired or expires within
+ * `withinDays`.
+ *
+ * This is the detection half of SSL expiry warnings. Delivery (email) is
+ * Phase 8; the worker calls this each cycle so a new warning is raised as
+ * soon as a certificate enters the window.
+ */
+export async function findExpiringSsl(
+  withinDays = Number(process.env.SSL_EXPIRY_WARNING_DAYS ?? 14),
+  limit = MAX_BATCH_SIZE,
+): Promise<ExpiringSsl[]> {
+  const db = requireAdminDb();
+  const horizon = new Date(Date.now() + withinDays * 24 * 60 * 60 * 1000);
+
+  const latest = db
+    .select({
+      websiteId: monitoringChecks.websiteId,
+      checkedAt: sql<Date>`max(${monitoringChecks.checkedAt})`.as("checkedAt"),
+    })
+    .from(monitoringChecks)
+    .groupBy(monitoringChecks.websiteId)
+    .as("latest_ssl");
+
+  return db
+    .select({
+      websiteId: websites.id,
+      userId: websites.userId,
+      name: websites.name,
+      sslValidTo: monitoringChecks.sslValidTo,
+    })
+    .from(websites)
+    .innerJoin(monitoringConfigs, eq(monitoringConfigs.websiteId, websites.id))
+    .innerJoin(latest, eq(latest.websiteId, websites.id))
+    .innerJoin(
+      monitoringChecks,
+      and(
+        eq(monitoringChecks.websiteId, latest.websiteId),
+        eq(monitoringChecks.checkedAt, latest.checkedAt),
+      ),
+    )
+    .where(
+      and(
+        eq(websites.monitoringEnabled, true),
+        eq(monitoringConfigs.sslEnabled, true),
+        sql`${monitoringChecks.sslValidTo} is not null`,
+        lte(monitoringChecks.sslValidTo, horizon),
+      ),
+    )
+    .limit(limit);
+}
+
+/**
  * The websites whose checks are older than the retention window.
  *
  * The cleanup job deletes them in batches.
