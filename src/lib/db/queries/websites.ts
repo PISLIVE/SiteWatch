@@ -1,9 +1,9 @@
 import "server-only";
 
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 
 import { withUser, type Tx } from "@/lib/db";
-import { auditLogs, monitoringConfigs, websites } from "@/lib/db/schema";
+import { auditLogs, incidents, monitoringConfigs, websites } from "@/lib/db/schema";
 import type { AuditLog, MonitoringConfig, Website } from "@/lib/db/schema";
 import { WebsiteWriteError } from "@/lib/errors";
 import {
@@ -349,6 +349,35 @@ export async function setWebsiteMonitoringEnabled(
 
     if (!updated) {
       throw new WebsiteWriteError("not_found", "That website was not found.");
+    }
+
+    // Pausing monitoring while an incident is open would leave it dangling;
+    // close it at the moment monitoring stops.
+    if (!monitoringEnabled) {
+      const now = new Date();
+      const openIncidents = await tx
+        .select()
+        .from(incidents)
+        .where(
+          and(
+            eq(incidents.websiteId, websiteId),
+            eq(incidents.status, "open"),
+          ),
+        );
+
+      for (const incident of openIncidents) {
+        await tx
+          .update(incidents)
+          .set({
+            status: "resolved",
+            resolvedAt: now,
+            durationSeconds: Math.max(
+              0,
+              Math.round((now.getTime() - incident.startedAt.getTime()) / 1000),
+            ),
+          })
+          .where(eq(incidents.id, incident.id));
+      }
     }
 
     await recordAudit(tx, {

@@ -260,6 +260,10 @@ Incidents are **not** created, updated or deleted through the API — they are
 produced by the monitoring engine. There is intentionally no `POST` on
 incidents.
 
+> **Status:** the incident view is rendered server-side from
+> `src/lib/db/queries/incidents.ts` (Phase 7). The HTTP endpoints above remain
+> the planned public surface and are not yet implemented.
+
 ---
 
 ## 4. Notifications

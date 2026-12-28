@@ -1,14 +1,16 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { AlertTriangle, ArrowLeft } from "lucide-react";
 
 import { RefreshButton } from "@/components/app/refresh-button";
+import { IncidentList } from "@/components/incidents/incident-list";
 import { EditWebsiteForm } from "@/components/websites/edit-website-form";
 import { WebsiteActions } from "@/components/websites/website-actions";
 import { RecentChecksTable } from "@/components/websites/recent-checks-table";
 import { ResponseTimeChart } from "@/components/websites/response-time-chart";
 import { SslStatusCard } from "@/components/websites/ssl-status-card";
 import { UptimeSummaryCards } from "@/components/websites/uptime-summary";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -18,6 +20,7 @@ import {
   getLatestCheck,
   listWebsiteChecks,
 } from "@/lib/db/queries/monitoring-history";
+import { listWebsiteIncidents } from "@/lib/db/queries/incidents";
 import {
   buildResponseSeries,
   summariseSsl,
@@ -61,15 +64,17 @@ export default async function WebsiteDetailPage({ params }: PageProps) {
 
   const now = new Date();
   const since = new Date(now.getTime() - plan.retentionDays * DAY_MS);
-  const [checks, latest] = await Promise.all([
+  const [checks, latest, incidents] = await Promise.all([
     listWebsiteChecks(user.id, id, { since, limit: 500 }),
     getLatestCheck(user.id, id),
+    listWebsiteIncidents(user.id, id),
   ]);
 
   const uptime = summariseUptime(checks);
   const series = buildResponseSeries(checks, 60);
   const ssl = summariseSsl(latest, now, SSL_WARNING_DAYS);
   const recentChecks = checks.slice(0, 20);
+  const openIncident = incidents.find((incident) => incident.status === "open");
 
   return (
     <div className="space-y-8">
@@ -106,6 +111,24 @@ export default async function WebsiteDetailPage({ params }: PageProps) {
 
       <UptimeSummaryCards summary={uptime} />
 
+      {openIncident ? (
+        <Alert variant="destructive">
+          <AlertTriangle />
+          <AlertTitle>Active incident</AlertTitle>
+          <AlertDescription>
+            Down since{" "}
+            {openIncident.startedAt.toLocaleString(undefined, {
+              month: "short",
+              day: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+            })}
+            {openIncident.cause ? ` (${openIncident.cause})` : ""}. It resolves
+            automatically after {config?.recoveryThreshold ?? 2} good checks.
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader>
@@ -137,6 +160,21 @@ export default async function WebsiteDetailPage({ params }: PageProps) {
             </p>
           ) : (
             <RecentChecksTable checks={recentChecks} />
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Incidents</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {incidents.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">
+              No incidents recorded for this website.
+            </p>
+          ) : (
+            <IncidentList incidents={incidents} />
           )}
         </CardContent>
       </Card>

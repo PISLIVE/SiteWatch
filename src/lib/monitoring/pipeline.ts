@@ -42,6 +42,8 @@ export type PersistCheckInput = {
 export type PersistCheck = (input: PersistCheckInput) => Promise<{
   checkId: string;
   websiteId: string;
+  /** Optional so tests can persist without incident handling. */
+  incidentAction?: "open" | "increment" | "resolve" | "none";
 }>;
 
 /**
@@ -66,6 +68,8 @@ export type CheckPipelineResult = {
   errorClass: string | null;
   consecutiveFailures: number;
   consecutiveSuccesses: number;
+  /** What happened to incidents for this check. */
+  incidentAction: "open" | "increment" | "resolve" | "none";
 };
 
 /**
@@ -93,6 +97,7 @@ export async function runCheck(
       errorClass: null,
       consecutiveFailures: 0,
       consecutiveSuccesses: 0,
+      incidentAction: "none",
     };
   }
 
@@ -117,7 +122,7 @@ export async function runCheck(
       ? "degraded"
       : status;
 
-  await save({
+  const persisted = await save({
     websiteId: website.id,
     outcome,
     httpStatus: http.ok ? http.statusCode : null,
@@ -142,5 +147,6 @@ export async function runCheck(
     errorClass: http.ok ? null : http.errorClass,
     consecutiveFailures: failure ? 1 : 0,
     consecutiveSuccesses: success ? 1 : 0,
+    incidentAction: persisted.incidentAction ?? "none",
   };
 }

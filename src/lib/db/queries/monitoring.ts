@@ -14,10 +14,15 @@ import { and, desc, eq, lte, or, sql } from "drizzle-orm";
 
 import { adminDb } from "@/lib/db";
 import {
+  incidents,
   monitoringChecks,
   monitoringConfigs,
   websites,
 } from "@/lib/db/schema";
+import {
+  decideIncidentAction,
+  type IncidentAction,
+} from "@/lib/monitoring/incidents";
 import type {
   CheckOutcome,
   DueWebsite,
@@ -129,6 +134,8 @@ function isDue(candidate: DueWebsite, now: number): boolean {
 export type PersistedCheck = {
   checkId: string;
   websiteId: string;
+  /** What happened to the website's incidents for this check. */
+  incidentAction: IncidentAction;
 };
 
 /**
@@ -225,7 +232,81 @@ export async function persistCheck(input: {
       })
       .where(eq(websites.id, input.websiteId));
 
-    return { checkId: check.id, websiteId: input.websiteId };
+    // Incidents are decided from the same counters, in the same transaction,
+    // so a check, its status change and its incident can never disagree.
+    const [openIncident] = await tx
+      .select()
+      .from(incidents)
+      .where(
+        and(
+          eq(incidents.websiteId, input.websiteId),
+          eq(incidents.status, "open"),
+        ),
+      )
+      .limit(1);
+
+    const decided = decideIncidentAction({
+      nextStatus: status,
+      countsAsFailure: input.countsAsFailure,
+      countsAsSuccess: input.countsAsSuccess,
+      consecutiveFailures,
+      consecutiveSuccesses,
+      failureThreshold: input.failureThreshold,
+      recoveryThreshold: input.recoveryThreshold,
+      hasOpenIncident: Boolean(openIncident),
+    });
+
+    let incidentAction = decided;
+    const now = new Date();
+
+    if (decided === "open") {
+      const inserted = await tx
+        .insert(incidents)
+        .values({
+          websiteId: input.websiteId,
+          status: "open",
+          triggerType: "down",
+          startedAt: now,
+          cause: input.errorClass,
+          failedCheckCount: consecutiveFailures,
+        })
+        // The partial unique index allows one open incident per website; if
+        // another worker opened one first, fold into that one instead.
+        .onConflictDoNothing()
+        .returning({ id: incidents.id });
+
+      if (inserted.length === 0) {
+        incidentAction = "increment";
+        await tx
+          .update(incidents)
+          .set({ failedCheckCount: consecutiveFailures, cause: input.errorClass })
+          .where(
+            and(
+              eq(incidents.websiteId, input.websiteId),
+              eq(incidents.status, "open"),
+            ),
+          );
+      }
+    } else if (decided === "increment" && openIncident) {
+      await tx
+        .update(incidents)
+        .set({ failedCheckCount: consecutiveFailures, cause: input.errorClass })
+        .where(eq(incidents.id, openIncident.id));
+    } else if (decided === "resolve" && openIncident) {
+      await tx
+        .update(incidents)
+        .set({
+          status: "resolved",
+          resolvedAt: now,
+          durationSeconds: Math.max(
+            0,
+            Math.round((now.getTime() - openIncident.startedAt.getTime()) / 1000),
+          ),
+        })
+        .where(eq(incidents.id, openIncident.id));
+    }
+
+    return { checkId: check.id, websiteId: input.websiteId, incidentAction };
   });
 }
 

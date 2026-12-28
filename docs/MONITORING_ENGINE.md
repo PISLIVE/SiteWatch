@@ -4,13 +4,14 @@ The monitoring engine is the core of SiteWatch. It runs as an **independent
 Node/TypeScript process** (`src/workers/index.ts`), never inside a web request
 and never inside a serverless function that is only invoked by a page load.
 
-**Implementation status:** Phases 5 and 6 implement the check pipeline and the
-read/display path end to end — the scheduler, the worker loop, the SSRF-safe
-fetcher, the HTTP and TLS checkers, the classifier, persistence of
-`monitoring_checks`, uptime/response-time history with charts, and SSL status
-with an expiry countdown and warnings. Incidents (Phase 7) and email
-notifications (Phase 8) are **not** implemented yet; the worker records checks
-and logs SSL warnings only.
+**Implementation status:** Phases 5–7 implement the check pipeline, the
+read/display path and incidents end to end — the scheduler, the worker loop,
+the SSRF-safe fetcher, the HTTP and TLS checkers, the classifier, persistence
+of `monitoring_checks`, uptime/response-time history with charts, SSL status
+with an expiry countdown and warnings, and incident open/resolve with
+deduplication, a history page and active incident banners. Email
+notifications (Phase 8) are **not** implemented yet; the worker records checks,
+logs SSL warnings and maintains incidents only.
 
 ---
 
@@ -128,6 +129,23 @@ Flapping is the fastest way to destroy trust in a monitoring tool. Therefore:
   - `down:<incident_id>`
   - `recovery:<incident_id>`
   - `ssl_expiry:<website_id>:<expiry_date>`
+
+**Implementation (Phase 7).** The decision is a pure function,
+`decideIncidentAction` in `src/lib/monitoring/incidents.ts`. `persistCheck`
+applies it inside the same transaction as the check and status update, so a
+check, its counter change and its incident cannot disagree:
+
+- `open` — on a confirmed `down` with an open-incident lookup miss; inserted
+  with `onConflictDoNothing` so a race folds into `increment`
+  (`failed_check_count` set to the current failure streak).
+- `increment` — when an incident is already open and the site keeps failing.
+- `resolve` — on confirmed recovery; sets `resolved_at` and `duration_seconds`.
+- `none` — otherwise. A sustained `degraded` (5xx) site does **not** open an
+  incident; only a confirmed `down` does. Pausing monitoring resolves any open
+  incident.
+
+The `degraded` and `ssl` trigger types exist in the schema but are not used
+yet.
 
 ## 6. SSL monitoring
 

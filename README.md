@@ -198,6 +198,7 @@ Proprietary — all rights reserved.
 
 Phase 1 (foundation and documentation), Phase 2 (database, schema, RLS and
 authentication), Phase 3 (marketing pages and app shell), Phase 4
-(website management), Phase 5 (monitoring engine and worker) and Phase 6
-(uptime and SSL monitoring) are complete. Feature implementation status is
-tracked in `CHANGELOG.md` and `docs/ARCHITECTURE.md`.
+(website management), Phase 5 (monitoring engine and worker), Phase 6
+(uptime and SSL monitoring) and Phase 7 (incident management) are complete.
+Feature implementation status is tracked in `CHANGELOG.md` and
+`docs/ARCHITECTURE.md`.

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Globe, LayoutDashboard } from "lucide-react";
+import { AlertTriangle, Globe, LayoutDashboard } from "lucide-react";
 
 import { AccountMenu } from "@/components/app/account-menu";
 import { SiteLogo } from "@/components/marketing/site-chrome";
@@ -31,6 +31,11 @@ const NAV_ITEMS = [
     href: "/websites",
     label: "Websites",
     icon: Globe,
+  },
+  {
+    href: "/incidents",
+    label: "Incidents",
+    icon: AlertTriangle,
   },
 ];
 

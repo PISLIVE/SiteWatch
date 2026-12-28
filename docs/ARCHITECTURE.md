@@ -95,6 +95,7 @@ src/
     marketing/    site-chrome (shared header and footer)
     app/          app-shell (sidebar + header), account-menu, refresh-button
     dashboard/    stat-card
+    incidents/    incident-list
     websites/     add-website-form  edit-website-form  website-actions
                   response-time-chart  uptime-summary  ssl-status-card
                   recent-checks-table
@@ -102,8 +103,10 @@ src/
     db/           client.ts  admin.ts  queries/  repositories/
                   queries/monitoring.ts (worker-only, admin client)
                   queries/monitoring-history.ts (user-scoped reads)
+                  queries/incidents.ts (user-scoped reads)
     monitoring/   types.ts  classifier.ts  http-checker.ts  ssl-checker.ts
                   scheduler.ts  job-runner.ts  pipeline.ts  history.ts
+                  incidents.ts
     notifications/ provider.ts  resend-provider.ts  templates/  service.ts
     security/     safe-fetch.ts  ip-guard.ts  url-policy.ts  rate-limit.ts
     validation/   website.ts  auth.ts  api.ts
@@ -268,9 +271,9 @@ are met **and** the verification commands have been executed successfully.
 
 ### Phase 7 — Incident management
 
-- ⬜ Incident open/resolve with confirmation thresholds.
-- ⬜ Deduplication, incident history page.
-- ⬜ Active incident banners.
+- ✅ Incident open/resolve with confirmation thresholds.
+- ✅ Deduplication, incident history page.
+- ✅ Active incident banners.
 
 ### Phase 8 — Email notifications
 

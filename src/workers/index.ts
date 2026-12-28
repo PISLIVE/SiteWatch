@@ -82,6 +82,7 @@ export async function runCycle(): Promise<void> {
           httpStatus: result.httpStatus,
           responseTimeMs: result.responseTimeMs,
           errorClass: result.errorClass,
+          incidentAction: result.incidentAction,
         });
       } catch (error) {
         log("error", "worker", "check failed", {

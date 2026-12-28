@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Activity, Plus, ShieldAlert } from "lucide-react";
+import { Activity, AlertTriangle, Plus, ShieldAlert } from "lucide-react";
 
 import { RefreshButton } from "@/components/app/refresh-button";
 import { StatCard } from "@/components/dashboard/stat-card";
@@ -16,6 +16,7 @@ import {
 import { requireUser } from "@/lib/db/session";
 import { getDashboardSummary } from "@/lib/db/queries/dashboard";
 import { listLatestChecksByWebsite } from "@/lib/db/queries/monitoring-history";
+import { listOpenIncidents } from "@/lib/db/queries/incidents";
 import { summariseSsl } from "@/lib/monitoring/history";
 import { getPlan } from "@/lib/plans";
 
@@ -25,9 +26,10 @@ const SSL_WARNING_DAYS = Number(process.env.SSL_EXPIRY_WARNING_DAYS ?? 14);
 
 export default async function DashboardPage() {
   const user = await requireUser();
-  const [summary, latestChecks] = await Promise.all([
+  const [summary, latestChecks, openIncidents] = await Promise.all([
     getDashboardSummary(user.id),
     listLatestChecksByWebsite(user.id),
+    listOpenIncidents(user.id),
   ]);
 
   const now = new Date();
@@ -86,6 +88,37 @@ export default async function DashboardPage() {
           tone={summary.byStatus.down > 0 ? "danger" : "default"}
         />
       </section>
+
+      {openIncidents.length > 0 ? (
+        <Alert variant="destructive">
+          <AlertTriangle />
+          <AlertTitle>
+            {openIncidents.length}{" "}
+            {openIncidents.length === 1 ? "active incident" : "active incidents"}
+          </AlertTitle>
+          <AlertDescription>
+            <ul className="space-y-1">
+              {openIncidents.map((incident) => (
+                <li key={incident.id}>
+                  <Link
+                    href={`/websites/${incident.websiteId}`}
+                    className="font-medium underline-offset-4 hover:underline"
+                  >
+                    {incident.websiteName}
+                  </Link>{" "}
+                  — down since{" "}
+                  {incident.startedAt.toLocaleString(undefined, {
+                    month: "short",
+                    day: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </li>
+              ))}
+            </ul>
+          </AlertDescription>
+        </Alert>
+      ) : null}
 
       {sslWarnings.length > 0 ? (
         <Alert variant="destructive">

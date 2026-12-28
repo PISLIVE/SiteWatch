@@ -328,6 +328,38 @@ written, `consecutive_successes` incremented) were executed and passed.
 passed, 15 files) and `bun run test:integration` (46 passed, 5 files) were
 executed and passed.
 
+### Phase 7 — Incident management
+
+#### Added
+
+- `src/lib/monitoring/incidents.ts` — pure `decideIncidentAction` implementing
+  the open / increment / resolve / none state machine.
+- `persistCheck` now opens, increments and resolves incidents inside the same
+  transaction as the check and status update. Opening uses
+  `onConflictDoNothing` against the partial unique index, folding a race into
+  an increment.
+- Pausing monitoring resolves any open incident (`setWebsiteMonitoringEnabled`).
+- `src/lib/db/queries/incidents.ts` — user-scoped, RLS-backed reads:
+  `listIncidents`, `listWebsiteIncidents`, `listOpenIncidents` and
+  `countOpenIncidents`.
+- `/incidents` history page with a sidebar nav item; an incidents card and an
+  active-incident banner on the website detail page; an active-incident banner
+  on the dashboard.
+- Components: `incidents/incident-list`.
+- Tests: `tests/unit/monitoring/incidents.test.ts` (8) and
+  `tests/integration/incidents.test.ts` (6).
+
+#### Changed
+
+- `docs/MONITORING_ENGINE.md`, `docs/ARCHITECTURE.md` and `docs/TESTING.md`
+  updated with the incident implementation and new suites.
+
+#### Verification
+
+`bun run typecheck` (clean), `bun run lint` (clean), `bun run test` (193
+passed, 16 files) and `bun run test:integration` (52 passed, 6 files) were
+executed and passed.
+
 ## [0.1.0] — Unreleased
 
 Initial project scaffold (Next.js 16, TypeScript strict, Tailwind v4,
